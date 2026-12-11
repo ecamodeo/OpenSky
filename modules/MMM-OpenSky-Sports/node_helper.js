@@ -11,7 +11,8 @@ const NodeHelper = require("node_helper");
 const LEAGUES = {
   nfl: "football/nfl", "college-football": "football/college-football",
   nba: "basketball/nba", wnba: "basketball/wnba", "mens-college-basketball": "basketball/mens-college-basketball",
-  mlb: "baseball/mlb", nhl: "hockey/nhl", mls: "soccer/usa.1", nwsl: "soccer/usa.nwsl", epl: "soccer/eng.1"
+  mlb: "baseball/mlb", nhl: "hockey/nhl", mls: "soccer/usa.1", nwsl: "soccer/usa.nwsl", epl: "soccer/eng.1",
+  afl: "australian-football/afl"
 };
 
 const yyyymm = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`;
