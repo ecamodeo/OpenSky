@@ -1,0 +1,132 @@
+/* MMM-OpenSky-Sports — compact wide cards that sit in the bottom row of the Home page. */
+
+.sports-root {
+  text-decoration: none;
+  position: fixed;
+  left: var(--os-content-left, 112px);
+  right: 24px;
+  bottom: 22px;
+  height: 180px;
+  display: grid;
+  grid-template-columns: repeat(var(--sports-n, 6), minmax(0, 1fr));
+  gap: 18px;
+  font-family: inherit;
+  color: #1f2937;
+  z-index: 1;
+}
+.sports-root[hidden] { display: none; }
+
+.sports-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 14px;
+  padding: 14px 18px 14px 22px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(31, 41, 55, .07);
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+/* Team-color accent on the left edge */
+.sports-card::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 14px; bottom: 14px;
+  width: 6px;
+  border-radius: 0 4px 4px 0;
+  background: var(--team-color, #9ca3af);
+}
+
+.sports-logo {
+  width: 86px; height: 86px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: transparent;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.sports-logo img { width: 100%; height: 100%; object-fit: contain; }
+.sports-logo.text {
+  background: #1f2937;
+  color: #fff;
+  font-weight: 900;
+  font-size: 22px;
+  letter-spacing: .5px;
+}
+
+.sports-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+  line-height: 1;
+}
+.sports-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #9ca3af;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.sports-hero {
+  font-size: 36px;
+  font-weight: 900;
+  color: #1f2937;
+  letter-spacing: -0.5px;
+  line-height: 1;
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.sports-ctx {
+  font-size: 14px;
+  font-weight: 700;
+  color: #6b7280;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sports-ctx .sports-dot { margin: 0 6px; color: #9ca3af; }
+.sports-ctx .sports-ch { color: #6b7280; }
+
+/* Live state */
+.sports-live-label { color: #a33a28; }
+.sports-live-label::before {
+  content: "";
+  display: inline-block;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #d2604e;
+  margin-right: 6px;
+  vertical-align: 2px;
+  animation: sports-pulse 1.6s ease-out infinite;
+}
+@keyframes sports-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(210, 96, 78, .55); }
+  100% { box-shadow: 0 0 0 8px rgba(210, 96, 78, 0); }
+}
+.sports-live-score { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
+.sports-live-score .us { color: var(--team-color, #1f2937); }
+.sports-live-score .sep { font-size: 24px; color: #9ca3af; font-weight: 800; }
+
+/* Off-season / empty */
+.sports-empty {
+  font-size: 20px;
+  color: #6b7280;
+  font-weight: 800;
+  letter-spacing: 0;
+}

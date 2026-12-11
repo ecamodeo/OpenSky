@@ -138,25 +138,46 @@ const PAGES = {
       config: { instanceId: "OPENSKY", canAddEvents, eventColors: (s.calendar && s.calendar.colors) || null }
     }
   ],
-  home: () => [{
-    module: "MMM-OpenSky-Home",
-    position: "fullscreen_above",
-    config: {
-      listsPage: pages.indexOf("lists") >= 0 ? pages.indexOf("lists") : null,
-      canAddEvents,
-      maxEventsPerDay: 4,
-      eventColors: (s.calendar && s.calendar.colors) || null,
-      photos: {
-        enabled: !(s.photos && s.photos.enabled === false),
-        provider: (s.photos && s.photos.provider) || "folder",
-        folder: folderPath(s.photos && s.photos.folder) || "~/Pictures",
-        usb: !(s.photos && s.photos.usb === false),
-        url: (s.photos && s.photos.url) || null,
-        intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30
+  home: () => {
+    const sportsCards = Array.isArray(s.sports && s.sports.cards)
+      ? s.sports.cards.filter((c) => c && (c.team || c.entity)).map((c) => ({
+          league: c.league || null, team: c.team || null, name: c.name || null,
+          source: c.source || null, entity: c.entity || null,
+          color: c.color || null, logo: c.logo || null, alwaysShow: !!c.alwaysShow
+        }))
+      : [];
+    return [
+      {
+        module: "MMM-OpenSky-Home",
+        position: "fullscreen_above",
+        classes: sportsCards.length ? "hd-with-sports" : "",   // Home CSS shrinks its bottom to leave room
+        config: {
+          listsPage: pages.indexOf("lists") >= 0 ? pages.indexOf("lists") : null,
+          canAddEvents,
+          maxEventsPerDay: 4,
+          eventColors: (s.calendar && s.calendar.colors) || null,
+          photos: {
+            enabled: !(s.photos && s.photos.enabled === false),
+            provider: (s.photos && s.photos.provider) || "folder",
+            folder: folderPath(s.photos && s.photos.folder) || "~/Pictures",
+            usb: !(s.photos && s.photos.usb === false),
+            url: (s.photos && s.photos.url) || null,
+            intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30
+          },
+          pickup: pickupSchedule(s.pickup)
+        }
       },
-      pickup: pickupSchedule(s.pickup)
-    }
-  }],
+      ...(sportsCards.length ? [{
+        module: "MMM-OpenSky-Sports",
+        position: "fullscreen_above",
+        config: {
+          cards: sportsCards,
+          refreshMinutes: (s.sports && Number.isFinite(s.sports.refreshMinutes)) ? s.sports.refreshMinutes : 5,
+          hideAfterDays: (s.sports && Number.isFinite(s.sports.hideAfterDays)) ? s.sports.hideAfterDays : 30
+        }
+      }] : [])
+    ];
+  },
   lists: () => [{
     module: "MMM-OpenSky-ListsPage",
     position: "fullscreen_above",

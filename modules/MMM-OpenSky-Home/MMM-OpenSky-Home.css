@@ -13,6 +13,8 @@
   font-family: inherit;
   color: #1f2937;
 }
+/* When MMM-OpenSky-Sports is active, Home shrinks to leave 180px + 22px gap at the bottom for the Sports row */
+.hd-with-sports .hd-root { bottom: calc(22px + 180px + 22px); }
 
 /* Right column: lists card on top, photo card below; without lists the photo fills it */
 .hd-right {
