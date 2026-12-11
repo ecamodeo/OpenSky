@@ -80,6 +80,9 @@ async function fetchMonth(path, team, monthDate) {
     .filter(Boolean);
 }
 
+// How far ahead to walk, one month at a time, before giving up. 8 covers an MLB spring opener in the dead of winter.
+const MAX_MONTHS = 8;
+
 module.exports = NodeHelper.create({
   async socketNotificationReceived(n, p) {
     if (n !== "SPORTS_FETCH" || !p || !p.key) return;
@@ -90,20 +93,19 @@ module.exports = NodeHelper.create({
     if (!/^[A-Z0-9]{2,5}$/.test(p.team || "")) {
       return this.sendSocketNotification("SPORTS_RESULT", { key: p.key, game: null, error: "bad team code" });
     }
-    // Fetch current month; if nothing useful, extend by next month (covers far-off next games near month boundaries)
     try {
-      const now = new Date();
-      const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-      const windowEnd = Date.now() + Math.max(1, Math.min(60, Number(p.daysAhead) || 30)) * 86400e3;
-      let ours = await fetchMonth(path, p.team, now);
-      let game = pickRelevant(ours);
-      if (!game || (game.state === "pre" && game.start > windowEnd)) {
-        const more = await fetchMonth(path, p.team, next);
-        game = pickRelevant(ours.concat(more));
+      // Walk month-by-month until we find a relevant game (live > recent-final > next-upcoming) or run out.
+      const base = new Date();
+      let found = null;
+      for (let i = 0; i < MAX_MONTHS && !found; i++) {
+        const m = new Date(base.getFullYear(), base.getMonth() + i, 1);
+        const games = await fetchMonth(path, p.team, m);
+        if (games.length) found = pickRelevant(games);
       }
-      // Still enforce the "no game within the window" hide rule (unless there's a live/recent-final)
-      if (game && game.state === "pre" && game.start > windowEnd) game = null;
-      this.sendSocketNotification("SPORTS_RESULT", { key: p.key, game });
+      // Hide-after-days: an upcoming game further out than the window still counts as "no relevant game".
+      const daysAhead = Math.max(1, Math.min(400, Number(p.daysAhead) || 30));
+      if (found && found.state === "pre" && found.start - Date.now() > daysAhead * 86400e3) found = null;
+      this.sendSocketNotification("SPORTS_RESULT", { key: p.key, game: found });
     } catch (e) {
       this.sendSocketNotification("SPORTS_RESULT", { key: p.key, game: null, error: e.message });
     }

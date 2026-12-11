@@ -140,7 +140,7 @@ const PAGES = {
   ],
   home: () => {
     const sportsCards = Array.isArray(s.sports && s.sports.cards)
-      ? s.sports.cards.filter((c) => c && (c.team || c.entity)).map((c) => ({
+      ? s.sports.cards.filter((c) => c && (c.team || c.entity || c.alwaysShow)).map((c) => ({
           league: c.league || null, team: c.team || null, name: c.name || null,
           source: c.source || null, entity: c.entity || null,
           color: c.color || null, logo: c.logo || null, alwaysShow: !!c.alwaysShow
