@@ -5,6 +5,10 @@
    page-wide rules and fixes for MagicMirror itself.
    ========================================================================= */
 /* ===== Base page ===== */
+/* Show the mouse cursor when a precision pointer is plugged in (mouse/trackpad); stays hidden on a
+   touch-only screen (MagicMirror main.css sets `html { cursor: none }` for touchscreen builds). */
+@media (any-pointer: fine) { html { cursor: default; } }
+
 html, body {
   height: 100%;
   width: 100%;          /* main.css shrinks body by its default side gaps (120px), which left
