@@ -22,6 +22,7 @@ import json
 import os
 import sys
 import threading
+import time
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -46,6 +47,9 @@ def settings_port():
 
 PORT = int(os.environ.get("OPENSKY_CALENDAR_PORT") or settings_port())
 DEFAULT_URL = "https://caldav.icloud.com/"
+# A background thread re-fetches every known calendar this often, so GETs serve the cached feed instantly
+# (a large iCloud calendar can take 20+ seconds to resync on every request, which MagicMirror's fetcher times out on).
+REFRESH_INTERVAL = int(os.environ.get("OPENSKY_CALENDAR_REFRESH") or 5 * 60)
 
 
 def local_tz():
@@ -66,6 +70,9 @@ TZ = local_tz()
 app = Flask(__name__)
 _lock = threading.Lock()
 _accounts, _mtime, _calendars = {}, 0, {}
+# One live CalDAV sync at a time (per calendar OR background refresh), so an outbound request can't
+# fire five parallel iCloud fetches that both strain the Pi and get us throttled upstream.
+_fetch_lock = threading.Lock()
 
 
 class UserError(Exception):
@@ -171,6 +178,53 @@ def cache_file(name):
     return os.path.join(CACHE_DIR, f"{safe}.ics")
 
 
+def _build_ics(name, calendar):
+    """Sync the whole CalDAV calendar and render it as one iCalendar feed."""
+    out = Calendar()
+    out.add("prodid", "-//OpenSky//calendar-service//EN")
+    out.add("version", "2.0")
+    out.add("x-wr-calname", name)
+    seen_tz = set()
+    for event in calendar.events():
+        for comp in Calendar.from_ical(event.data).subcomponents:
+            if comp.name == "VTIMEZONE":
+                tzid = str(comp.get("tzid"))
+                if tzid in seen_tz:
+                    continue
+                seen_tz.add(tzid)
+            if comp.name in ("VEVENT", "VTIMEZONE"):
+                out.add_component(comp)
+    return out.to_ical()
+
+
+def refresh_now(name):
+    """Live-fetch the calendar from CalDAV and atomically replace its cache file. Returns the new bytes."""
+    with _fetch_lock:
+        ics = with_calendar(name, lambda cal: _build_ics(name, cal))
+        try:
+            os.makedirs(CACHE_DIR, exist_ok=True)
+            tmp = cache_file(name) + ".tmp"
+            with open(tmp, "wb") as f:
+                f.write(ics)
+            os.replace(tmp, cache_file(name))
+        except OSError as e:
+            print(f"[{name}] can't write the feed cache: {e}", flush=True)
+    return ics
+
+
+def refresher():
+    """Keep every configured calendar's cache warm. First pass pre-warms after startup;
+    subsequent passes refresh at REFRESH_INTERVAL. Errors on one calendar don't stop the loop."""
+    time.sleep(2)   # let the HTTP server bind the port first
+    while True:
+        for name in list(accounts().keys()):
+            try:
+                refresh_now(name)
+            except Exception as e:
+                print(f"[{name}] background refresh: {e}", flush=True)
+        time.sleep(REFRESH_INTERVAL)
+
+
 @app.before_request
 def only_this_pi():
     """Only requests addressed to this Pi itself: a web page can't use DNS tricks (a name that points at 127.0.0.1)
@@ -191,41 +245,24 @@ def health():
 
 @app.route("/<name>/calendar.ics")
 def feed(name):
-    def build(calendar):
-        out = Calendar()
-        out.add("prodid", "-//OpenSky//calendar-service//EN")
-        out.add("version", "2.0")
-        out.add("x-wr-calname", name)
-        seen_tz = set()
-        for event in calendar.events():
-            for comp in Calendar.from_ical(event.data).subcomponents:
-                if comp.name == "VTIMEZONE":
-                    tzid = str(comp.get("tzid"))
-                    if tzid in seen_tz:
-                        continue
-                    seen_tz.add(tzid)
-                if comp.name in ("VEVENT", "VTIMEZONE"):
-                    out.add_component(comp)
-        return out.to_ical()
-    try:
-        ics = with_calendar(name, build)
-    except Exception as e:
-        print(f"[{name}] feed error: {e}", flush=True)
+    """Serve the cached feed instantly. The background refresher (and POST handlers) keep it fresh.
+    First-ever GET (no cache yet) does a one-off live fetch — slow but then the cache exists."""
+    path = cache_file(name)
+    if os.path.exists(path):
         try:
-            with open(cache_file(name), "rb") as f:   # last good copy (also after a reboot without internet)
-                return Response(f.read(), mimetype="text/calendar", headers={"X-Feed-Stale": "1"})
+            with open(path, "rb") as f:
+                return Response(f.read(), mimetype="text/calendar")
         except OSError:
-            status = e.status if isinstance(e, UserError) else 502
-            return Response(f"feed error: {e}", status=status, mimetype="text/plain")
+            pass    # unreadable cache: fall through to a live fetch
+    if name not in accounts():
+        raise UserError(f'No CalDAV account for "{name}" in secrets.json (calendar.caldav.{name})', 404)
     try:
-        os.makedirs(CACHE_DIR, exist_ok=True)
-        tmp = cache_file(name) + ".tmp"
-        with open(tmp, "wb") as f:
-            f.write(ics)
-        os.replace(tmp, cache_file(name))
-    except OSError as e:
-        print(f"[{name}] can't write the feed cache: {e}", flush=True)
-    return Response(ics, mimetype="text/calendar")
+        return Response(refresh_now(name), mimetype="text/calendar")
+    except UserError:
+        raise
+    except Exception as e:
+        print(f"[{name}] cold fetch failed: {e}", flush=True)
+        return Response(f"feed error: {e}", status=502, mimetype="text/plain")
 
 
 @app.route("/<name>/create-event", methods=["POST"])
@@ -254,6 +291,8 @@ def create_event(name):
     except Exception as e:
         print(f"[{name}] create failed: {e}", flush=True)
         return jsonify({"error": f"Could not save to the calendar: {e}"}), 502
+    try: refresh_now(name)   # a cache-first GET would otherwise return the pre-write snapshot
+    except Exception as e: print(f"[{name}] post-create refresh: {e}", flush=True)
     return jsonify({"success": True})
 
 
@@ -287,6 +326,8 @@ def update_event(name):
     except Exception as e:
         print(f"[{name}] update failed: {e}", flush=True)
         return jsonify({"error": f"Could not update the calendar: {e}"}), 502
+    try: refresh_now(name)
+    except Exception as e: print(f"[{name}] post-update refresh: {e}", flush=True)
     return jsonify({"success": True})
 
 
@@ -309,6 +350,8 @@ def delete_event(name):
     except Exception as e:
         print(f"[{name}] delete failed: {e}", flush=True)
         return jsonify({"error": f"Could not delete from the calendar: {e}"}), 502
+    try: refresh_now(name)
+    except Exception as e: print(f"[{name}] post-delete refresh: {e}", flush=True)
     return jsonify({"success": True})
 
 
@@ -325,5 +368,6 @@ if __name__ == "__main__":
         sys.exit(1)
     finally:
         probe.close()
+    threading.Thread(target=refresher, daemon=True, name="opensky-cal-refresher").start()
     app.run(host="127.0.0.1", port=PORT, debug=False, threaded=True)
     sys.exit(0)
