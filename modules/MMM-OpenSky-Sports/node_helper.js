@@ -138,7 +138,11 @@ async function fetchHaCalendar(entity, card, daysAhead) {
   const token = secret("homeassistant.token");
   if (!url || !token) throw new Error("Home Assistant isn't set up — add homeassistant.url and homeassistant.token to secrets.json");
   const start = new Date(Date.now() - 4 * 3600e3).toISOString();           // include anything that started up to 4h ago
-  const end = new Date(Date.now() + daysAhead * 86400e3).toISOString();
+  // A calendar only holds what's been published, so "next game" is meaningful even in off-season (a college team's
+  // spring opener in February shouldn't vanish in December). Walk up to a year — hideAfterDays is really an
+  // ESPN-era knob (ESPN returns schedules a year out and we don't want a stale row in the dead of winter).
+  const window = Math.max(daysAhead, 365);
+  const end = new Date(Date.now() + window * 86400e3).toISOString();
   const api = `${url}/api/calendars/${encodeURIComponent(entity)}?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
   const res = await fetch(api, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000) });
   if (res.status === 401 || res.status === 403) throw new Error("Home Assistant refused the token — check homeassistant.token in secrets.json");
