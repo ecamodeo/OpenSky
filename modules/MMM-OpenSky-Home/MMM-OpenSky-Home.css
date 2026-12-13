@@ -351,3 +351,41 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Send-to-phone pill buttons at the bottom of the preview (photos.sendTo in opensky.json).
+   One per recipient; --pc is each person's accent color used in the round initial chip. */
+.hd-photo-preview-send {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.hd-photo-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  padding: 0 28px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  cursor: pointer;
+}
+.hd-photo-preview-btn b {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: var(--pc, #9ca3af);
+  color: #111;
+  font-size: 18px;
+}
+.hd-photo-preview-btn.is-sent { background: rgba(255, 255, 255, .32); }
+.hd-photo-preview-btn:active { transform: scale(.97); }
+.hd-photo-preview-btn:disabled { opacity: .7; cursor: default; }

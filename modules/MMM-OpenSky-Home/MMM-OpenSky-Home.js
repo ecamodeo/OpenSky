@@ -180,6 +180,18 @@ Module.register("MMM-OpenSky-Home", {
       this.photoPending = 0;
       const msg = this.root && this.root.querySelector(".hd-photo-msg");
       if (msg && p && p.message) msg.textContent = p.message;   // e.g. "Add photos to ~/Pictures …"
+    } else if (n === "PHOTO_SENT" && this._pendingSend) {
+      const { who, btn } = this._pendingSend;
+      btn.classList.add("is-sent");
+      btn.innerHTML = "";
+      const check = document.createElement("b"); check.textContent = "✓";
+      const label = document.createElement("span"); label.textContent = `Sent to ${who.name}`;
+      btn.appendChild(check); btn.appendChild(label);
+      this._pendingSend = null;
+    } else if (n === "PHOTO_SEND_ERROR" && this._pendingSend) {
+      this._pendingSend.btn.disabled = false;
+      if (window.OpenSkyToast) window.OpenSkyToast(`Couldn't send: ${(p && p.message) || "unknown error"}`, "error");
+      this._pendingSend = null;
     }
   },
 
@@ -254,9 +266,36 @@ Module.register("MMM-OpenSky-Home", {
       el.textContent = cap;
       overlay.appendChild(el);
     }
+    // Send-to-phone pill buttons (photos.sendTo in opensky.json). One per recipient; click fires a HA
+    // mobile-app notification with an Immich shared-link URL. e.stopPropagation stops the overlay's
+    // tap-to-close from eating the click.
+    const recipients = (this.config.photos && Array.isArray(this.config.photos.sendTo)) ? this.config.photos.sendTo : [];
+    const assetId = photos[0] && photos[0].id;
+    if (recipients.length && assetId) {
+      const bar = document.createElement("div");
+      bar.className = "hd-photo-preview-send";
+      recipients.forEach((who) => {
+        if (!who || !who.name || !who.haNotify) return;
+        const btn = document.createElement("button");
+        btn.className = "hd-photo-preview-btn";
+        btn.style.setProperty("--pc", who.color || "#9ca3af");
+        const initial = document.createElement("b"); initial.textContent = (who.name[0] || "?").toUpperCase();
+        const label = document.createElement("span"); label.textContent = `Send to ${who.name}'s phone`;
+        btn.appendChild(initial); btn.appendChild(label);
+        btn.onclick = (e) => { e.stopPropagation(); this.sendPhotoToPhone(who, assetId, btn); };
+        bar.appendChild(btn);
+      });
+      overlay.appendChild(bar);
+    }
     document.body.appendChild(overlay);
     this.photoPreview = overlay;
     this.photoPreviewTimer = setTimeout(close, 60000);
+  },
+
+  sendPhotoToPhone(who, assetId, btn) {
+    btn.disabled = true;
+    this._pendingSend = { who, btn };
+    this.sendSocketNotification("PHOTO_SEND", { assetId, haNotify: who.haNotify, name: who.name });
   },
 
   // "On this day · 3 years ago · Virginia Beach, Va." when the date matches today's month+day;

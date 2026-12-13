@@ -165,7 +165,8 @@ const PAGES = {
             usb: !(s.photos && s.photos.usb === false),
             url: (s.photos && s.photos.url) || null,
             intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30,
-            immich: (s.photos && s.photos.immich && typeof s.photos.immich === "object") ? s.photos.immich : null
+            immich: (s.photos && s.photos.immich && typeof s.photos.immich === "object") ? s.photos.immich : null,
+            sendTo: (s.photos && Array.isArray(s.photos.sendTo)) ? s.photos.sendTo : []   // [{name, haNotify, color}] — adds pills to the photo-tap preview
           },
           pickup: pickupSchedule(s.pickup)
         }

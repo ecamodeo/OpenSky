@@ -47,7 +47,7 @@
     ]
   },
   "photos": {
-    "_readme": "provider: \"folder\" reads JPEG/PNG/WebP from folder (and any USB stick with a folder named OpenSky, if usb: true). provider: \"immich\" reads from an Immich server (set url + photos.immich.apiKey in secrets.json). immich.people: if set, only photos containing one of the listed people (face-recognition names from Immich) appear. Names are resolved to IDs at runtime, so you can keep writing names in this file even if Immich re-clusters faces.",
+    "_readme": "provider: \"folder\" reads JPEG/PNG/WebP from folder (and any USB stick with a folder named OpenSky, if usb: true). provider: \"immich\" reads from an Immich server (set url + photos.immich.apiKey in secrets.json). immich.people: if set, only photos containing one of the listed people (face-recognition names from Immich) appear. Names are resolved to IDs at runtime, so you can keep writing names in this file even if Immich re-clusters faces. sendTo: list of recipients for the \"Send to … phone\" buttons on the full-screen photo preview; each entry needs name, haNotify (HA mobile-app notify service name like mobile_app_erics_iphone), and an accent color. Requires Immich provider + homeassistant.url/token in secrets.json.",
     "provider": "folder",
     "folder": "~/Pictures",
     "usb": true,
@@ -55,7 +55,11 @@
     "url": "",
     "immich": {
       "people": []
-    }
+    },
+    "sendTo": [
+      { "name": "Andrea", "haNotify": "mobile_app_andreas_iphone_2", "color": "#b5d33d" },
+      { "name": "Eric", "haNotify": "mobile_app_bat_phone", "color": "#e5483b" }
+    ]
   },
 
   "pickup": {
