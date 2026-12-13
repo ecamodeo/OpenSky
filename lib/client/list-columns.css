@@ -49,10 +49,13 @@
 .lc-items {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;   /* a flick on a full list doesn't scroll the page too */
   -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent);
   mask-image: linear-gradient(to bottom, #000 88%, transparent);
+  scrollbar-width: none;           /* Firefox */
 }
+.lc-items::-webkit-scrollbar { display: none; }   /* Chromium/Electron on the Pi */
 .lc-item {
   display: flex;
   align-items: flex-start;       /* circle stays on the first line of a wrapped item */
