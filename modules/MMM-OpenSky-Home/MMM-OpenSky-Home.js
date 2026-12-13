@@ -211,7 +211,10 @@ Module.register("MMM-OpenSky-Home", {
     const cfg = this.config.presence;
     if (!cfg || !Array.isArray(cfg.members) || !cfg.members.length) return;
     clearInterval(this.presenceTimer);
-    const fire = () => this.sendSocketNotification("PRESENCE_REFRESH", { members: cfg.members });
+    // Normalize before sending: pass through name, entity (primary, person.* preferred), and optional
+    // life360Entity (device_tracker.* for moving/Driving detection).
+    const normalized = cfg.members.map((m) => ({ name: m.name, entity: m.entity, life360Entity: m.life360Entity || null }));
+    const fire = () => this.sendSocketNotification("PRESENCE_REFRESH", { members: normalized });
     fire();
     this.presenceTimer = setInterval(fire, Math.max(10, cfg.refreshSeconds || 30) * 1000);
   },

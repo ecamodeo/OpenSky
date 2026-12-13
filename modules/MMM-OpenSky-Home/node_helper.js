@@ -154,22 +154,30 @@ module.exports = NodeHelper.create({
     const haUrl = String(secret("homeassistant.url") || "").replace(/\/+$/, "");
     const token = secret("homeassistant.token");
     if (!haUrl || !token) throw new Error("Home Assistant isn't set up");
-    return Promise.all(members.map(async (m) => {
+    const headers = { Authorization: `Bearer ${token}` };
+    const stateOf = async (entity) => {
+      if (!entity) return null;
       try {
-        const r = await fetch(`${haUrl}/api/states/${encodeURIComponent(m.entity)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
-        if (!r.ok) return { name: m.name, entity: m.entity, state: null, label: "Unknown", since: null, hasPhoto: false };
-        const d = await r.json();
-        const state = String(d.state || "unknown");
-        const attrs = d.attributes || {};
-        const moving = !!(attrs.moving === true || attrs.driving === true || Number(attrs.speed) > 1);
-        let label;
-        if (state === "home") label = "Home";
-        else if (state === "not_home") label = moving ? "Driving" : "Away";
-        else label = state;   // a zone name as-is ("Gio's Apt", "Work", …)
-        return { name: m.name, entity: m.entity, state, label, since: d.last_changed || null, hasPhoto: !!attrs.entity_picture };
-      } catch (e) {
-        return { name: m.name, entity: m.entity, state: null, label: "Unreachable", since: null, hasPhoto: false };
-      }
+        const r = await fetch(`${haUrl}/api/states/${encodeURIComponent(entity)}`, { headers, signal: AbortSignal.timeout(10000) });
+        if (!r.ok) return null;
+        return r.json();
+      } catch (e) { return null; }
+    };
+    return Promise.all(members.map(async (m) => {
+      // Primary state (person.* preferred — resolves to zone names and carries entity_picture). If a
+      // Life360 device_tracker is configured too, we look at its `moving`/`speed` to light up "Driving"
+      // while the primary says not_home.
+      const [primary, secondary] = await Promise.all([stateOf(m.entity), stateOf(m.life360Entity)]);
+      if (!primary) return { name: m.name, entity: m.entity, state: null, label: "Unreachable", since: null, hasPhoto: false };
+      const state = String(primary.state || "unknown");
+      const attrs = primary.attributes || {};
+      const sec = secondary && secondary.attributes || {};
+      const moving = !!(sec.moving === true || sec.driving === true || Number(sec.speed) > 1 || attrs.moving === true || attrs.driving === true || Number(attrs.speed) > 1);
+      let label;
+      if (state === "home") label = "Home";
+      else if (state === "not_home") label = moving ? "Driving" : "Away";
+      else label = moving ? "Driving" : state;   // keep the zone name as the label even while moving, unless they say they want "Driving" to win
+      return { name: m.name, entity: m.entity, state, label, since: primary.last_changed || null, hasPhoto: !!attrs.entity_picture };
     }));
   }
 });
