@@ -156,7 +156,7 @@ Module.register("MMM-OpenSky-Home", {
     if (!this.photoInit) {
       this.photoInit = true;
       const p = this.config.photos;
-      this.sendSocketNotification("PHOTO_INIT", { provider: p.provider, folder: p.folder, usb: p.usb, url: p.url });
+      this.sendSocketNotification("PHOTO_INIT", { provider: p.provider, folder: p.folder, usb: p.usb, url: p.url, immich: p.immich });
     }
     if (this.photoTimer && !restart) return;
     clearInterval(this.photoTimer);

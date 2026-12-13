@@ -47,10 +47,15 @@
     ]
   },
   "photos": {
+    "_readme": "provider: \"folder\" reads JPEG/PNG/WebP from folder (and any USB stick with a folder named OpenSky, if usb: true). provider: \"immich\" reads from an Immich server (set url + photos.immich.apiKey in secrets.json). immich.people: if set, only photos containing one of the listed people (face-recognition names from Immich) appear. Names are resolved to IDs at runtime, so you can keep writing names in this file even if Immich re-clusters faces.",
     "provider": "folder",
     "folder": "~/Pictures",
     "usb": true,
-    "intervalSeconds": 30
+    "intervalSeconds": 30,
+    "url": "",
+    "immich": {
+      "people": []
+    }
   },
 
   "pickup": {

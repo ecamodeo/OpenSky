@@ -164,7 +164,8 @@ const PAGES = {
             folder: folderPath(s.photos && s.photos.folder) || "~/Pictures",
             usb: !(s.photos && s.photos.usb === false),
             url: (s.photos && s.photos.url) || null,
-            intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30
+            intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30,
+            immich: (s.photos && s.photos.immich && typeof s.photos.immich === "object") ? s.photos.immich : null
           },
           pickup: pickupSchedule(s.pickup)
         }
