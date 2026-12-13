@@ -160,7 +160,15 @@ const PAGES = {
           homeLists: (s.lists && Array.isArray(s.lists.lists)) ? s.lists.lists.filter((l) => l && l.home === true).map((l) => l.name) : [],
           canAddEvents,
           maxEventsPerDay: 4,
-          eventColors: (s.calendar && s.calendar.colors) || null,
+          // Merge calendar.sources[].color INTO the calendars map so the presence strip + event-color
+          // pipeline see a single source of truth. Explicit calendar.colors.calendars entries win.
+          eventColors: (() => {
+            const base = { ...((s.calendar && s.calendar.colors && s.calendar.colors.calendars) || {}) };
+            ((s.calendar && s.calendar.sources) || []).forEach((src) => {
+              if (src && src.name && src.color && !base[src.name]) base[src.name] = src.color;
+            });
+            return { calendars: base, rules: (s.calendar && s.calendar.colors && s.calendar.colors.rules) || [] };
+          })(),
           cameras: (s.cameras && Array.isArray(s.cameras.feeds)) ? { feeds: s.cameras.feeds.filter((c) => c && c.entity) } : null,   // live MJPEG tiles in the Lists card
           presence: (s.presence && Array.isArray(s.presence.members))
             ? { members: s.presence.members.filter((m) => m && m.name && m.entity), refreshSeconds: s.presence.refreshSeconds || 30 }
