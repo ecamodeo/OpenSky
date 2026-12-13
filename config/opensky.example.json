@@ -41,9 +41,10 @@
   },
 
   "lists": {
+    "_readme": "Every list shows on the full Lists page (sidebar → Lists). Add \"home\": true to any list to put only those on the Home page's lists card. If no list sets home: true, Home shows all of them (first few). type: \"local\" (default) is stored on the Pi; \"todoist\" needs a token in secrets.json; \"homeassistant\" needs entity + homeassistant.url/token in secrets.json.",
     "lists": [
       { "name": "To-Dos", "color": "blue" },
-      { "name": "Groceries", "color": "orange" }
+      { "name": "Groceries", "type": "homeassistant", "entity": "todo.shopping_list", "color": "orange", "home": true }
     ]
   },
   "photos": {

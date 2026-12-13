@@ -23,6 +23,7 @@ Module.register("MMM-OpenSky-Home", {
     maxEventsPerDay: 4,
     eventColors: null,           // calendar.colors from opensky.json
     photos: { enabled: true, provider: "folder", folder: null, usb: true, url: null, intervalSeconds: 30 },
+    homeLists: [],               // names of lists to show on Home; empty = show all (see opensky.json lists.lists[].home)
     pickup: null                 // resolved pickup schedule (see lib/client/pickup.js); null = no icons
   },
 
@@ -500,7 +501,11 @@ Module.register("MMM-OpenSky-Home", {
   /* ======================= lists ======================= */
   renderLists() {
     if (!this.root) return;
-    const all = [...this.lists.entries()].flatMap(([source, lists]) => lists.map((l) => ({ ...l, source })));
+    let all = [...this.lists.entries()].flatMap(([source, lists]) => lists.map((l) => ({ ...l, source })));
+    // homeLists (opensky.json → per-list "home": true) narrows the Home card to a chosen subset. The full
+    // Lists page still shows everything — this only changes what goes on the Home page.
+    const whitelist = Array.isArray(this.config.homeLists) ? this.config.homeLists : [];
+    if (whitelist.length) all = all.filter((l) => whitelist.includes(l.name));
     const camFeeds = (this.config.cameras && Array.isArray(this.config.cameras.feeds)) ? this.config.cameras.feeds.slice(0, 2) : [];
     const haveCams = camFeeds.length > 0;
     const card = this.root.querySelector(".hd-lists");

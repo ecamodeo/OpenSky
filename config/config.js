@@ -155,6 +155,9 @@ const PAGES = {
         classes: sportsCards.length ? "hd-with-sports" : "",   // Home CSS shrinks its bottom to leave room
         config: {
           listsPage: pages.indexOf("lists") >= 0 ? pages.indexOf("lists") : null,
+          // Names of lists to show on the Home card. Opt-in: if any list in lists.lists sets "home": true,
+          // only those show on Home. If none do, Home shows everything (backward-compatible).
+          homeLists: (s.lists && Array.isArray(s.lists.lists)) ? s.lists.lists.filter((l) => l && l.home === true).map((l) => l.name) : [],
           canAddEvents,
           maxEventsPerDay: 4,
           eventColors: (s.calendar && s.calendar.colors) || null,
