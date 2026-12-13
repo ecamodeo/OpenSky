@@ -30,6 +30,8 @@
   overflow: hidden;
   box-sizing: border-box;
 }
+/* Off-season / no-game: just the team logo + info, no empty opponent box on the right */
+.sports-card.sports-no-opp { grid-template-columns: auto 1fr; }
 /* Team-color accent on the left edge */
 .sports-card::before {
   content: "";

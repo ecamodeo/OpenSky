@@ -83,10 +83,11 @@ Module.register("MMM-OpenSky-Sports", {
     const color = card.color || this._defaultColor(card) || "#9ca3af";
     const el = document.createElement("section");
     el.className = "sports-card";
+    if (!game) el.classList.add("sports-no-opp");   // no opponent slot → CSS widens the info column
     el.style.setProperty("--team-color", color);
     el.appendChild(this._logo(game ? game.us : { logo: card.logo, abbr: card.team, name: card.name }));
     el.appendChild(this._info(card, game, s));
-    el.appendChild(this._logo(game ? game.them : { logo: null, abbr: card.opponentAbbr || "", name: "" }));
+    if (game) el.appendChild(this._logo(game.them));
     return el;
   },
 
