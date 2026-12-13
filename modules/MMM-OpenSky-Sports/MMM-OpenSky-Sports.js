@@ -99,13 +99,25 @@ Module.register("MMM-OpenSky-Sports", {
       img.src = side.logo;
       img.alt = "";
       img.referrerPolicy = "no-referrer";
-      img.onerror = () => { img.remove(); span.classList.add("text"); span.textContent = (side.abbr || "").slice(0, 3); };
+      img.onerror = () => { img.remove(); span.classList.add("text"); span.textContent = this._initials(side); };
       span.appendChild(img);
     } else {
       span.classList.add("text");
-      span.textContent = (side && side.abbr || "").slice(0, 3);
+      span.textContent = this._initials(side);
     }
     return span;
+  },
+
+  // Two letters for a logo-less team: first letter of each of the first two words (Virginia Beach → VB,
+  // Buffalo State → BS), otherwise first two letters of the name (Batten → BA). Falls back to the abbr.
+  _initials(side) {
+    const name = String(side && side.name || "").trim();
+    if (name) {
+      const parts = name.split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return name.slice(0, 2).toUpperCase();
+    }
+    return String(side && side.abbr || "").slice(0, 2).toUpperCase();
   },
 
   _info(card, game, state) {

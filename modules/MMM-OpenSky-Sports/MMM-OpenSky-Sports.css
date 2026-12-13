@@ -57,8 +57,9 @@
   background: #1f2937;
   color: #fff;
   font-weight: 900;
-  font-size: 22px;
-  letter-spacing: .5px;
+  font-size: 30px;
+  letter-spacing: 1px;
+  border-radius: 50%;   /* opponents without a logo look like generic 2-initial avatars (not rounded squares) */
 }
 
 .sports-info {
