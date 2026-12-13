@@ -51,12 +51,35 @@ Module.register("MMM-OpenSky-Rooms", {
     }
   },
 
-  // Fire-and-forget: optimistic update, server pushes real state in the next poll
-  toggleEntity(entityId) {
-    const prev = this.states[entityId];
-    if (prev) this.states[entityId] = { ...prev, state: this.predictedToggle(prev.state) };
-    this.updateDom(0);
+  // Fire-and-forget: optimistic — flip the clicked row immediately, let the next ROOMS_STATE correct it
+  // if the server refused the toggle. Direct DOM mutation avoids waiting for MM's getDom-and-diff cycle.
+  toggleEntity(entityId, buttonEl) {
+    const prev = this.states[entityId] || { state: "off", attrs: {} };
+    const next = this.predictedToggle(prev.state);
+    this.states[entityId] = { ...prev, state: next };
+    if (buttonEl) this._paintDevice(buttonEl, entityId.split(".")[0], next);
+    // Also update the "N on" badge in the room header so the count stays honest
+    const roomCard = buttonEl && buttonEl.closest(".rm-room");
+    if (roomCard) this._refreshRoomBadge(roomCard);
     this.sendSocketNotification("ROOMS_TOGGLE", { entity: entityId });
+  },
+
+  _paintDevice(row, domain, state) {
+    const active = (domain === "lock") ? (state === "locked") : (state === "on" || state === "open");
+    row.classList.toggle("is-active", active);
+    const stateEl = row.querySelector(".rm-device-state");
+    if (stateEl) stateEl.textContent = this._stateLabel(domain, state);
+  },
+
+  _refreshRoomBadge(roomCard) {
+    const header = roomCard.querySelector(".rm-room-head");
+    const rows = roomCard.querySelectorAll(".rm-device.rm-dev-light.is-active, .rm-device.rm-dev-switch.is-active");
+    const existing = header.querySelector(".rm-room-badge");
+    if (rows.length > 0) {
+      const text = `${rows.length} on`;
+      if (existing) existing.textContent = text;
+      else { const b = document.createElement("span"); b.className = "rm-room-badge"; b.textContent = text; header.appendChild(b); }
+    } else if (existing) { existing.remove(); }
   },
 
   predictedToggle(s) {
@@ -64,6 +87,8 @@ Module.register("MMM-OpenSky-Rooms", {
     if (s === "off") return "on";
     if (s === "locked") return "unlocked";
     if (s === "unlocked") return "locked";
+    if (s === "open") return "closed";
+    if (s === "closed") return "open";
     return s;
   },
 
@@ -160,8 +185,9 @@ Module.register("MMM-OpenSky-Rooms", {
     row.className = `rm-device rm-dev-${domain}`;
     row.setAttribute("aria-label", this._friendlyEntity(entity));
     const state = String(st.state || "unknown");
-    const on = state === "on" || state === "locked" ? state : null;   // "on" or "locked" = active state
-    if (state === "on" || state === "unlocked") row.classList.add("is-active");
+    // "Active" = the state users think of as "on/safe": lights on, switches on, lock locked, cover open
+    const active = (domain === "lock") ? (state === "locked") : (state === "on" || state === "open");
+    if (active) row.classList.add("is-active");
     const label = document.createElement("div");
     label.className = "rm-device-label";
     label.textContent = this._nameFor(entity);
@@ -171,7 +197,7 @@ Module.register("MMM-OpenSky-Rooms", {
     row.appendChild(this._deviceIcon(domain));
     row.appendChild(label);
     row.appendChild(stateEl);
-    row.onclick = () => this.toggleEntity(entity);
+    row.onclick = () => this.toggleEntity(entity, row);
     return row;
   },
 

@@ -23,8 +23,16 @@ module.exports = NodeHelper.create({
       await this.poll();
       this.timer = setInterval(() => this.poll(), this.refreshMs);
     } else if (n === "ROOMS_TOGGLE" && p && p.entity) {
-      try { await this.toggle(p.entity); await this.poll(); }
-      catch (e) { this.sendSocketNotification("ROOMS_ERROR", { message: e.message }); }
+      try {
+        await this.toggle(p.entity);
+        // Brief settle delay — HA needs ~100-300 ms to apply the state change. Without it our follow-up
+        // read sometimes returns the pre-toggle state, which would then overwrite the optimistic UI.
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        const states = await this.fetchStates([p.entity]);
+        this.sendSocketNotification("ROOMS_STATE", { states });
+      } catch (e) {
+        this.sendSocketNotification("ROOMS_ERROR", { message: e.message });
+      }
     }
   },
 
