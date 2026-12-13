@@ -67,6 +67,14 @@
     "preset": ""
   },
 
+  "cameras": {
+    "_readme": "Live MJPEG camera tiles, rendered as a column inside the Lists card (replaces one list column). Up to 2 feeds, stacked. entity is the Home Assistant camera entity used for the always-on tile — use your lowest-resolution channel to keep CPU down. highResEntity is the entity swapped in when the user taps the tile for a full-screen view (usually a medium or high channel). Needs homeassistant.url + homeassistant.token in secrets.json. The token stays on the Pi: the browser only talks to /opensky-camera/… and the Pi proxies to HA.",
+    "feeds": [
+      { "name": "Front Door", "entity": "camera.front_door_low", "highResEntity": "camera.front_door_medium" },
+      { "name": "Backyard",   "entity": "camera.backyard_low",   "highResEntity": "camera.backyard_medium" }
+    ]
+  },
+
   "sidebar": {
     "idleReturnMinutes": 5
   },

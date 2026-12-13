@@ -49,6 +49,11 @@ Module.register("MMM-OpenSky-Home", {
     clearInterval(this.photoTimer); this.photoTimer = null;
     if (this.photoPreview) { this.photoPreview.remove(); this.photoPreview = null; }
     if (this.photoPreviewTimer) { clearTimeout(this.photoPreviewTimer); this.photoPreviewTimer = null; }
+    if (this.camOverlay) {
+      const img = this.camOverlay.querySelector("img"); if (img) img.src = "";
+      this.camOverlay.remove(); this.camOverlay = null;
+    }
+    if (this.camOverlayTimer) { clearTimeout(this.camOverlayTimer); this.camOverlayTimer = null; }
   },
 
   notificationReceived(n, payload, sender) {
@@ -496,20 +501,65 @@ Module.register("MMM-OpenSky-Home", {
   renderLists() {
     if (!this.root) return;
     const all = [...this.lists.entries()].flatMap(([source, lists]) => lists.map((l) => ({ ...l, source })));
+    const camFeeds = (this.config.cameras && Array.isArray(this.config.cameras.feeds)) ? this.config.cameras.feeds.slice(0, 2) : [];
+    const haveCams = camFeeds.length > 0;
     const card = this.root.querySelector(".hd-lists");
-    card.hidden = !all.length;
-    this.root.classList.toggle("hd-no-lists", !all.length);
+    const hasContent = all.length || haveCams;
+    card.hidden = !hasContent;
+    this.root.classList.toggle("hd-no-lists", !hasContent);
     const cols = card.querySelector(".hd-list-columns");
-    cols.style.setProperty("--list-count", Math.min(3, Math.max(1, all.length)));
+    const listSlots = Math.min(all.length, haveCams ? 2 : 3);
+    cols.style.setProperty("--list-count", Math.max(1, (haveCams ? 1 : 0) + listSlots));
     cols.innerHTML = "";
-    all.slice(0, 3).forEach((list, idx) => {
+    if (haveCams) cols.appendChild(this.renderCameraColumn(camFeeds));
+    all.slice(0, listSlots).forEach((list, idx) => {
       const send = (n, extra) => this.sendNotification(n, { source: list.source, listId: list.id, ...extra });
       cols.appendChild(window.OpenSkyListColumn.render(list, {
         add: () => send("OPENSKY_LIST_ADD"),
         check: (item, el) => send("OPENSKY_LIST_CHECK", { item, el }),
         edit: (item) => send("OPENSKY_LIST_EDIT", { item })
-      }, { alt: idx % 2 === 1 }));
+      }, { alt: (haveCams ? 1 + idx : idx) % 2 === 1 }));
     });
+  },
+
+  // One column in the Lists card. Two low-res MJPEG tiles stacked. Tap a tile → full-screen live view
+  // using highResEntity (medium-res channel); close by tapping anywhere on the overlay.
+  renderCameraColumn(feeds) {
+    const col = document.createElement("div");
+    col.className = "hd-cam-column";
+    feeds.forEach((cam) => {
+      const tile = document.createElement("button");
+      tile.className = "hd-cam-tile";
+      tile.title = cam.name || cam.entity;
+      const img = document.createElement("img");
+      img.alt = ""; img.src = `/opensky-camera/${encodeURIComponent(cam.entity)}/stream`;
+      const label = document.createElement("span"); label.className = "hd-cam-name"; label.textContent = cam.name || cam.entity;
+      const badge = document.createElement("span"); badge.className = "hd-cam-badge"; badge.textContent = "LIVE";
+      tile.appendChild(img); tile.appendChild(label); tile.appendChild(badge);
+      tile.onclick = (e) => { e.stopPropagation(); this.openCameraFullscreen(cam); };
+      col.appendChild(tile);
+    });
+    return col;
+  },
+
+  openCameraFullscreen(cam) {
+    if (this.camOverlay) return;
+    const overlay = document.createElement("div");
+    overlay.className = "hd-cam-overlay";
+    const hi = cam.highResEntity || cam.entity;
+    const img = document.createElement("img");
+    img.alt = ""; img.src = `/opensky-camera/${encodeURIComponent(hi)}/stream`;
+    const name = document.createElement("div"); name.className = "hd-cam-overlay-name"; name.textContent = cam.name || cam.entity;
+    overlay.appendChild(img); overlay.appendChild(name);
+    const close = () => {
+      img.src = "";   // tear down the stream immediately so HA stops sending bytes
+      overlay.remove(); this.camOverlay = null;
+      if (this.camOverlayTimer) { clearTimeout(this.camOverlayTimer); this.camOverlayTimer = null; }
+    };
+    overlay.onclick = close;
+    document.body.appendChild(overlay);
+    this.camOverlay = overlay;
+    this.camOverlayTimer = setTimeout(close, 2 * 60 * 1000);   // safety: auto-close after 2 minutes
   },
 
   /* ======================= curbside pickup ======================= */
