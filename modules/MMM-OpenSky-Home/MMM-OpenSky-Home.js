@@ -45,7 +45,11 @@ Module.register("MMM-OpenSky-Home", {
   locale() { return (typeof config !== "undefined" && config.locale) || "en-US"; },
 
   resume() { this.startPhotos(); this.sendNotification("OPENSKY_LISTS_REFRESH"); this.render(); },
-  suspend() { clearInterval(this.photoTimer); this.photoTimer = null; },
+  suspend() {
+    clearInterval(this.photoTimer); this.photoTimer = null;
+    if (this.photoPreview) { this.photoPreview.remove(); this.photoPreview = null; }
+    if (this.photoPreviewTimer) { clearTimeout(this.photoPreviewTimer); this.photoPreviewTimer = null; }
+  },
 
   notificationReceived(n, payload, sender) {
     // a calendar that keeps failing (wrong link, expired password…) gets a small notice — after 2 minutes, so a
@@ -140,7 +144,7 @@ Module.register("MMM-OpenSky-Home", {
     const seeAll = root.querySelector(".hd-see-all");
     if (seeAll) seeAll.onclick = () => this.sendNotification("PAGE_CHANGED", this.config.listsPage);
     const photo = root.querySelector(".hd-photo");
-    if (photo) photo.onclick = () => { this.nextPhoto(); this.startPhotos(true); };   // tap = next (restarts the interval)
+    if (photo) photo.onclick = () => this.openPhotoPreview();   // tap = full-screen preview; slideshow pauses while open
     this.root = root;
     setTimeout(() => this.render(), 0);
     return root;
@@ -185,6 +189,7 @@ Module.register("MMM-OpenSky-Home", {
     const card = this.root && this.root.querySelector(".hd-photo");
     const photos = ((p && p.photos) || []).filter((ph) => ph && ph.id).slice(0, 2);
     if (!card || !photos.length) { this.photoPending = 0; return; }
+    this.currentPhotos = photos;   // openPhotoPreview() uses this to show the same shot(s) full-screen
     const url = (ph) => `/opensky-photo/${encodeURIComponent(ph.id)}`;
     const load = (ph) => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = url(ph); });
     Promise.all(photos.map(load)).then((imgs) => {
@@ -215,6 +220,60 @@ Module.register("MMM-OpenSky-Home", {
     const d = p.date ? new Date(p.date) : null;
     const date = d && !isNaN(d) ? d.toLocaleDateString(this.locale(), { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
     return [date, p.place].filter(Boolean).join(" · ");
+  },
+
+  // Full-screen photo preview on tap. Pauses the slideshow, opens an overlay with the current photo(s) at
+  // their natural size on a dim background, auto-closes after 60s or on tap. Enriches the normal caption
+  // with "On this day · X years ago" when the shot was taken on today's month+day.
+  openPhotoPreview() {
+    const photos = (this.currentPhotos || []).slice(0, 2);
+    if (!photos.length || this.photoPreview) return;
+    clearInterval(this.photoTimer); this.photoTimer = null;
+    const overlay = document.createElement("div");
+    overlay.className = "hd-photo-preview";
+    const close = () => {
+      if (this.photoPreviewTimer) { clearTimeout(this.photoPreviewTimer); this.photoPreviewTimer = null; }
+      overlay.remove(); this.photoPreview = null;
+      this.startPhotos(true);   // resume the slideshow interval (no immediate next: the current photo stays up)
+    };
+    overlay.onclick = close;
+    const imgs = document.createElement("div");
+    imgs.className = "hd-photo-preview-imgs" + (photos.length === 2 ? " pair" : "");
+    photos.forEach((ph) => {
+      const img = document.createElement("img");
+      img.className = "hd-photo-preview-img";
+      img.src = `/opensky-photo/${encodeURIComponent(ph.id)}`;
+      img.alt = "";
+      imgs.appendChild(img);
+    });
+    overlay.appendChild(imgs);
+    const cap = this.photoPreviewCaption(photos[0]);
+    if (cap) {
+      const el = document.createElement("div");
+      el.className = "hd-photo-preview-cap";
+      el.textContent = cap;
+      overlay.appendChild(el);
+    }
+    document.body.appendChild(overlay);
+    this.photoPreview = overlay;
+    this.photoPreviewTimer = setTimeout(close, 60000);
+  },
+
+  // "On this day · 3 years ago · Virginia Beach, Va." when the date matches today's month+day;
+  // "3 years ago · Dec 13, 2023 · Virginia Beach, Va." otherwise; place-only when there's no date.
+  photoPreviewCaption(p) {
+    const d = p.date ? new Date(p.date) : null;
+    if (!d || isNaN(d)) return p.place || "";
+    const now = new Date();
+    const years = now.getFullYear() - d.getFullYear();
+    const sameDay = now.getMonth() === d.getMonth() && now.getDate() === d.getDate();
+    const fullDate = d.toLocaleDateString(this.locale(), { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+    const parts = [];
+    if (sameDay && years > 0) parts.push(`On this day · ${years} year${years === 1 ? "" : "s"} ago`);
+    else if (years > 0) { parts.push(`${years} year${years === 1 ? "" : "s"} ago`); parts.push(fullDate); }
+    else parts.push(fullDate);
+    if (p.place) parts.push(p.place);
+    return parts.join(" · ");
   },
 
   /* ======================= calendar ======================= */
