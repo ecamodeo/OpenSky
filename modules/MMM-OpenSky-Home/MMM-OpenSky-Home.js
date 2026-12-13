@@ -505,7 +505,7 @@ Module.register("MMM-OpenSky-Home", {
     // homeLists (opensky.json → per-list "home": true) narrows the Home card to a chosen subset. The full
     // Lists page still shows everything — this only changes what goes on the Home page.
     const whitelist = Array.isArray(this.config.homeLists) ? this.config.homeLists : [];
-    if (whitelist.length) all = all.filter((l) => whitelist.includes(l.name));
+    if (whitelist.length) all = all.filter((l) => whitelist.includes(l.title || l.name));   // the broadcast uses `title`; keep `name` as a fallback
     const camFeeds = (this.config.cameras && Array.isArray(this.config.cameras.feeds)) ? this.config.cameras.feeds.slice(0, 2) : [];
     const haveCams = camFeeds.length > 0;
     const card = this.root.querySelector(".hd-lists");
