@@ -7,4 +7,4 @@ SETTINGS="${OPENSKY_SETTINGS:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 loc=$(python3 -c 'import json,sys; print((json.load(open(sys.argv[1])).get("locale") or {}).get("locale") or "")' "$SETTINGS" 2>/dev/null)
 [[ "$loc" =~ ^[a-z]{2}(-[A-Z]{2})?$ ]] && export LANGUAGE="${loc/-/_}"
 cd "$MM" || { echo "No MagicMirror at $MM — run ./install.sh"; exit 1; }
-exec ./node_modules/.bin/electron js/electron.js --ozone-platform=wayland
+exec ./node_modules/.bin/electron js/electron.js --ozone-platform=wayland --touch-events=enabled
