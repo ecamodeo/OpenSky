@@ -88,28 +88,33 @@ async function fetchMonth(path, team, monthDate) {
 // How far ahead to walk, one month at a time, before giving up. 8 covers an MLB spring opener in the dead of winter.
 const MAX_MONTHS = 8;
 
-// Parse an HA calendar event's summary → opponent + home/away. Fredonia's summaries read like
-//   "Baseball vs Oswego State", "Baseball @ Buffalo State", "vs Pitt-Bradford", "at Geneseo"
-// and our own team name may or may not appear. We strip leading "Baseball" / the card's team name,
-// then split on an "@"/"at"/"vs" separator.
+// Parse an HA calendar event's summary → opponent + home/away. Real-world Fredonia events look like
+//   "Fredonia State Baseball at Batten"       (we are at the opponent's venue)
+//   "Fredonia State Baseball vs Oswego State" (home)
+//   "Baseball at Geneseo"                     (short form — team name omitted)
+// The team name in the summary ("Fredonia State") often has more words than card.name ("Fredonia"), so a
+// leading-prefix strip misses. Instead we look for " at " / " vs " ANYWHERE in the summary: whatever's
+// after it is the opponent, whatever's before is "us" (we know who us is from card config).
 function parseHaSummary(summary, teamName) {
   let s = String(summary || "").trim();
-  // Strip a leading sport word and/or the team's own name ("Fredonia", "Blue Devils", card.name, …)
+  // Strip trailing noise that might contain its own "at"/"vs" ("— 1:00 PM", " at 11:00 AM", "(DH)") first
+  s = s.replace(/\s*[—–\-]\s*\d{1,2}[:.]\d{2}\s*(?:AM|PM|am|pm)?.*$/, "")
+       .replace(/\s+(at|@)\s+\d.*$/i, "")
+       .replace(/\s*\(.*\)\s*$/, "")
+       .trim();
+  // Find a separator anywhere — @/at = away, vs/vs. = home
+  const m = s.match(/\s+(@|at|vs\.?)\s+(.+)$/i);
+  if (m) {
+    const home = !/^(?:@|at)$/i.test(m[1]);
+    return { opp: m[2].trim() || "Opponent", home };
+  }
+  // No separator at all — strip a leading team-name/sport word and treat whatever's left as opponent
   const strip = [teamName, "Baseball", "Softball", "Football", "Hockey", "Basketball", "Soccer", "Volleyball", "Lacrosse"].filter(Boolean);
   for (const w of strip) {
-    const re = new RegExp(`^\\s*${w.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}\\b[\\s:·-]*`, "i");
+    const re = new RegExp(`^\\s*${w.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}\\b[\\s:·\\-]*`, "i");
     s = s.replace(re, "");
   }
-  // Separator tells us home vs away
-  let home = true, opp = s;
-  const sep = s.match(/^(@|at|vs\.?)\s+(.+)$/i);
-  if (sep) {
-    home = !/^@|^at$/i.test(sep[1]);
-    opp = sep[2];
-  }
-  // Clean trailing bits ("— 1:00 PM", "(DH)", etc.)
-  opp = opp.replace(/\s*[—–\-]\s*\d{1,2}[:.]\d{2}.*$/, "").replace(/\s*\(.*\)$/, "").trim();
-  return { opp: opp || "Opponent", home };
+  return { opp: s.trim() || "Opponent", home: true };
 }
 
 function haEventToGame(ev, card) {
