@@ -34,8 +34,14 @@ Module.register("MMM-OpenSky-Sports", {
   _pollCard(card, i) {
     const key = this._cardKey(card);
     clearTimeout(this._timers.get(key));
-    // Only ESPN for now — HA calendar is a follow-up
-    if (card.league && card.team) {
+    if (card.source === "haCalendar" && card.entity) {
+      this.sendSocketNotification("SPORTS_FETCH", {
+        key, source: "haCalendar", entity: card.entity,
+        team: String(card.team || "").toUpperCase(), name: card.name || "", logo: card.logo || "",
+        opponentAbbr: card.opponentAbbr || "",
+        daysAhead: this.config.hideAfterDays
+      });
+    } else if (card.league && card.team) {
       this.sendSocketNotification("SPORTS_FETCH", {
         key, league: card.league, team: String(card.team).toUpperCase(), daysAhead: this.config.hideAfterDays
       });
@@ -127,7 +133,11 @@ Module.register("MMM-OpenSky-Sports", {
     const opp = this._esc(g.them.name || g.them.abbr);
     const net = g.network ? ` <span class="sports-dot">·</span><span class="sports-ch">${this._esc(g.network)}</span>` : "";
     if (g.state === "in") {
-      // LIVE: hero is the score
+      // LIVE: hero is the score — unless we have no score (haCalendar: just an event window), then say "In progress"
+      const haveScore = String(g.us.score || "") !== "" || String(g.them.score || "") !== "";
+      if (!haveScore) {
+        return { cls: "live", label: "Live", hero: "In progress", ctx: `${vsOrAt} ${opp}${net}` };
+      }
       const usScore = this._esc(g.us.score || "0");
       const themScore = this._esc(g.them.score || "0");
       return {

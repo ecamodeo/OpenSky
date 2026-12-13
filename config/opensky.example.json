@@ -62,6 +62,16 @@
     "idleReturnMinutes": 5
   },
 
+  "sports": {
+    "_readme": "A row of team cards at the bottom of the Home page. Two kinds of card: an ESPN team (league + team code — same list the Header's sports pill uses, ex. nfl/nba/mlb/nhl/epl/afl…) or a Home Assistant calendar entity (an iCal feed HA subscribes to — for college teams and anything else ESPN doesn't carry). alwaysShow keeps the card visible even when no game falls in the window.",
+    "refreshMinutes": 5,
+    "hideAfterDays": 30,
+    "cards": [
+      { "league": "nfl", "team": "BUF", "name": "Bills", "color": "#00338d" },
+      { "source": "haCalendar", "entity": "calendar.baseball_fredoniabluedevils_com", "team": "FRE", "name": "Fredonia", "logo": "", "color": "#002855", "alwaysShow": true }
+    ]
+  },
+
   "timer": {
     "quickAddMinutes": [5, 10, 15, 30, 45, 60],
     "chimeVolume": 0.6

@@ -1,11 +1,16 @@
 /* MMM-OpenSky-Sports node helper
- *   SPORTS_FETCH { key, league, team, daysAhead } → SPORTS_RESULT { key, game | null, error? }
+ *   SPORTS_FETCH { key, source, ... } → SPORTS_RESULT { key, game | null, error? }
  *
- * Asks ESPN's public scoreboard for the current (and if needed next) month in one call each, picks the most relevant
- * game for `team`: a live game, else a final from the last 24h, else the next upcoming. Same free API the Header's
- * sports pill uses — no key, unofficial (can change). ESPN refuses browser-origin requests so this runs on the server.
+ * Two data sources:
+ *   source "espn" (default): ESPN's public scoreboard for an NFL/NHL/MLB/… team. Same free API the Header's sports
+ *     pill uses — no key, unofficial. ESPN refuses browser-origin requests so this runs on the server.
+ *   source "haCalendar": a Home Assistant calendar entity (e.g. an iCal feed HA subscribes to). No scores, so we
+ *     only emit upcoming games (plus "in-progress" when now is between start and end), and skip finished ones.
+ *     HA address + long-lived token live in secrets.json → homeassistant.url / homeassistant.token.
  */
+const path = require("path");
 const NodeHelper = require("node_helper");
+const { secret } = require(path.join(global.root_path, "modules", "opensky-lib", "secrets.js"));
 
 // OpenSky league name → ESPN "sport/league" path (kept in sync with modules/MMM-OpenSky-Header/node_helper.js)
 const LEAGUES = {
@@ -83,28 +88,92 @@ async function fetchMonth(path, team, monthDate) {
 // How far ahead to walk, one month at a time, before giving up. 8 covers an MLB spring opener in the dead of winter.
 const MAX_MONTHS = 8;
 
+// Parse an HA calendar event's summary → opponent + home/away. Fredonia's summaries read like
+//   "Baseball vs Oswego State", "Baseball @ Buffalo State", "vs Pitt-Bradford", "at Geneseo"
+// and our own team name may or may not appear. We strip leading "Baseball" / the card's team name,
+// then split on an "@"/"at"/"vs" separator.
+function parseHaSummary(summary, teamName) {
+  let s = String(summary || "").trim();
+  // Strip a leading sport word and/or the team's own name ("Fredonia", "Blue Devils", card.name, …)
+  const strip = [teamName, "Baseball", "Softball", "Football", "Hockey", "Basketball", "Soccer", "Volleyball", "Lacrosse"].filter(Boolean);
+  for (const w of strip) {
+    const re = new RegExp(`^\\s*${w.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}\\b[\\s:·-]*`, "i");
+    s = s.replace(re, "");
+  }
+  // Separator tells us home vs away
+  let home = true, opp = s;
+  const sep = s.match(/^(@|at|vs\.?)\s+(.+)$/i);
+  if (sep) {
+    home = !/^@|^at$/i.test(sep[1]);
+    opp = sep[2];
+  }
+  // Clean trailing bits ("— 1:00 PM", "(DH)", etc.)
+  opp = opp.replace(/\s*[—–\-]\s*\d{1,2}[:.]\d{2}.*$/, "").replace(/\s*\(.*\)$/, "").trim();
+  return { opp: opp || "Opponent", home };
+}
+
+function haEventToGame(ev, card) {
+  const startRaw = ev.start?.dateTime || ev.start?.date || ev.start;
+  const endRaw = ev.end?.dateTime || ev.end?.date || ev.end;
+  const start = Date.parse(startRaw);
+  const end = Date.parse(endRaw) || start + 3 * 3600e3; // all-day: assume 3h window
+  if (!Number.isFinite(start)) return null;
+  const now = Date.now();
+  if (now > end) return null;                                 // finished; no scores, nothing to show
+  const { opp, home } = parseHaSummary(ev.summary, card.name);
+  // Match the ESPN game shape so the renderer doesn't need to care which source it came from
+  return {
+    start,
+    state: (now >= start && now <= end) ? "in" : "pre",
+    detail: "",
+    us: { abbr: card.team || "US", name: card.name || "", logo: card.logo || "", score: "", winner: false, home },
+    them: { abbr: card.opponentAbbr || opp.slice(0, 3).toUpperCase(), name: opp, logo: "", score: "", winner: false, home: !home },
+    home,
+    network: ev.location || ""
+  };
+}
+
+async function fetchHaCalendar(entity, card, daysAhead) {
+  const url = String(secret("homeassistant.url") || "").replace(/\/+$/, "");
+  const token = secret("homeassistant.token");
+  if (!url || !token) throw new Error("Home Assistant isn't set up — add homeassistant.url and homeassistant.token to secrets.json");
+  const start = new Date(Date.now() - 4 * 3600e3).toISOString();           // include anything that started up to 4h ago
+  const end = new Date(Date.now() + daysAhead * 86400e3).toISOString();
+  const api = `${url}/api/calendars/${encodeURIComponent(entity)}?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+  const res = await fetch(api, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000) });
+  if (res.status === 401 || res.status === 403) throw new Error("Home Assistant refused the token — check homeassistant.token in secrets.json");
+  if (res.status === 404) throw new Error(`Home Assistant has no calendar "${entity}"`);
+  if (!res.ok) throw new Error(`HA HTTP ${res.status}`);
+  const events = await res.json();
+  if (!Array.isArray(events)) throw new Error("HA calendar returned a non-array response");
+  const games = events.map((ev) => haEventToGame(ev, card)).filter(Boolean).sort((a, b) => a.start - b.start);
+  // Prefer an in-progress one, else the soonest upcoming
+  return games.find((g) => g.state === "in") || games[0] || null;
+}
+
 module.exports = NodeHelper.create({
   async socketNotificationReceived(n, p) {
     if (n !== "SPORTS_FETCH" || !p || !p.key) return;
-    const path = LEAGUES[p.league];
-    if (!path) {
-      return this.sendSocketNotification("SPORTS_RESULT", { key: p.key, game: null, error: `unknown league "${p.league}"` });
-    }
-    if (!/^[A-Z0-9]{2,5}$/.test(p.team || "")) {
-      return this.sendSocketNotification("SPORTS_RESULT", { key: p.key, game: null, error: "bad team code" });
-    }
     try {
-      // Walk month-by-month until we find a relevant game (live > recent-final > next-upcoming) or run out.
-      const base = new Date();
-      let found = null;
-      for (let i = 0; i < MAX_MONTHS && !found; i++) {
-        const m = new Date(base.getFullYear(), base.getMonth() + i, 1);
-        const games = await fetchMonth(path, p.team, m);
-        if (games.length) found = pickRelevant(games);
-      }
-      // Hide-after-days: an upcoming game further out than the window still counts as "no relevant game".
       const daysAhead = Math.max(1, Math.min(400, Number(p.daysAhead) || 30));
-      if (found && found.state === "pre" && found.start - Date.now() > daysAhead * 86400e3) found = null;
+      let found = null;
+      if (p.source === "haCalendar") {
+        if (!p.entity) throw new Error("haCalendar card has no entity");
+        found = await fetchHaCalendar(p.entity, { team: p.team, name: p.name, logo: p.logo, opponentAbbr: p.opponentAbbr }, daysAhead);
+      } else {
+        const leaguePath = LEAGUES[p.league];
+        if (!leaguePath) throw new Error(`unknown league "${p.league}"`);
+        if (!/^[A-Z0-9]{2,5}$/.test(p.team || "")) throw new Error("bad team code");
+        // Walk month-by-month until we find a relevant game (live > recent-final > next-upcoming) or run out.
+        const base = new Date();
+        for (let i = 0; i < MAX_MONTHS && !found; i++) {
+          const m = new Date(base.getFullYear(), base.getMonth() + i, 1);
+          const games = await fetchMonth(leaguePath, p.team, m);
+          if (games.length) found = pickRelevant(games);
+        }
+        // Hide-after-days: an upcoming game further out than the window still counts as "no relevant game".
+        if (found && found.state === "pre" && found.start - Date.now() > daysAhead * 86400e3) found = null;
+      }
       this.sendSocketNotification("SPORTS_RESULT", { key: p.key, game: found });
     } catch (e) {
       this.sendSocketNotification("SPORTS_RESULT", { key: p.key, game: null, error: e.message });
