@@ -335,8 +335,14 @@
   object-fit: contain;
   border-radius: 14px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, .6);
+  cursor: pointer;
+  transition: outline-color .15s, opacity .15s, transform .15s;
+  outline: 4px solid transparent;
+  outline-offset: 4px;
 }
-.hd-photo-preview-imgs.pair .hd-photo-preview-img { max-width: calc(50% - 8px); }
+.hd-photo-preview-imgs.pair .hd-photo-preview-img { max-width: calc(50% - 8px); opacity: .55; }
+/* The chosen one in a pair stands out: full opacity + accent border. A single photo is always selected. */
+.hd-photo-preview-imgs.pair .hd-photo-preview-img.selected { opacity: 1; outline-color: var(--os-accent, #e8663f); transform: scale(1.02); }
 .hd-photo-preview-cap {
   flex: 0 0 auto;
   padding: 14px 32px;

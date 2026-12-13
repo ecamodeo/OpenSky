@@ -248,30 +248,40 @@ Module.register("MMM-OpenSky-Home", {
       overlay.remove(); this.photoPreview = null;
       this.startPhotos(true);   // resume the slideshow interval (no immediate next: the current photo stays up)
     };
-    overlay.onclick = close;
+    // Close only when the tap lands on the dim background itself — not on a photo, caption, or button
+    overlay.onclick = (e) => { if (e.target === overlay) close(); };
+
     const imgs = document.createElement("div");
     imgs.className = "hd-photo-preview-imgs" + (photos.length === 2 ? " pair" : "");
-    photos.forEach((ph) => {
+    imgs.onclick = (e) => { if (e.target === imgs) close(); };   // gap between photos still closes
+    let selectedIdx = 0;   // in a pair, the chosen photo for Send-to-phone and the caption
+    const imgEls = [];
+    const capEl = document.createElement("div");
+    capEl.className = "hd-photo-preview-cap";
+    const applySelection = () => {
+      imgEls.forEach((el, k) => el.classList.toggle("selected", k === selectedIdx));
+      capEl.textContent = this.photoPreviewCaption(photos[selectedIdx]) || "";
+      capEl.style.display = capEl.textContent ? "" : "none";
+    };
+    photos.forEach((ph, i) => {
       const img = document.createElement("img");
       img.className = "hd-photo-preview-img";
       img.src = `/opensky-photo/${encodeURIComponent(ph.id)}`;
       img.alt = "";
+      if (photos.length > 1) {
+        img.onclick = (e) => { e.stopPropagation(); selectedIdx = i; applySelection(); };
+      }
       imgs.appendChild(img);
+      imgEls.push(img);
     });
     overlay.appendChild(imgs);
-    const cap = this.photoPreviewCaption(photos[0]);
-    if (cap) {
-      const el = document.createElement("div");
-      el.className = "hd-photo-preview-cap";
-      el.textContent = cap;
-      overlay.appendChild(el);
-    }
-    // Send-to-phone pill buttons (photos.sendTo in opensky.json). One per recipient; click fires a HA
-    // mobile-app notification with an Immich shared-link URL. e.stopPropagation stops the overlay's
-    // tap-to-close from eating the click.
+    overlay.appendChild(capEl);
+
+    // Send-to-phone pill buttons (photos.sendTo in opensky.json). Each button sends the CURRENTLY selected
+    // photo — so a pair preview lets you pick which one to share. e.stopPropagation keeps the overlay
+    // click-to-close from firing underneath the button.
     const recipients = (this.config.photos && Array.isArray(this.config.photos.sendTo)) ? this.config.photos.sendTo : [];
-    const assetId = photos[0] && photos[0].id;
-    if (recipients.length && assetId) {
+    if (recipients.length && photos[0] && photos[0].id) {
       const bar = document.createElement("div");
       bar.className = "hd-photo-preview-send";
       recipients.forEach((who) => {
@@ -282,11 +292,12 @@ Module.register("MMM-OpenSky-Home", {
         const initial = document.createElement("b"); initial.textContent = (who.name[0] || "?").toUpperCase();
         const label = document.createElement("span"); label.textContent = `Send to ${who.name}'s phone`;
         btn.appendChild(initial); btn.appendChild(label);
-        btn.onclick = (e) => { e.stopPropagation(); this.sendPhotoToPhone(who, assetId, btn); };
+        btn.onclick = (e) => { e.stopPropagation(); this.sendPhotoToPhone(who, photos[selectedIdx].id, btn); };
         bar.appendChild(btn);
       });
       overlay.appendChild(bar);
     }
+    applySelection();
     document.body.appendChild(overlay);
     this.photoPreview = overlay;
     this.photoPreviewTimer = setTimeout(close, 60000);
