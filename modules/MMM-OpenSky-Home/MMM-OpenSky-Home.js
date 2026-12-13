@@ -132,10 +132,7 @@ Module.register("MMM-OpenSky-Home", {
       </section>
       <div class="hd-right">
         <section class="hd-card hd-lists" hidden>
-          <header class="hd-card-head">
-            <span class="hd-card-label">${this.icon("list")} Lists</span>
-            ${Number.isInteger(this.config.listsPage) ? `<button class="hd-see-all">See all ${this.icon("right")}</button>` : ""}
-          </header>
+          ${Number.isInteger(this.config.listsPage) ? `<button class="hd-see-all hd-see-all-float" aria-label="See all lists">${this.icon("right")}</button>` : ""}
           <div class="hd-list-columns"></div>
         </section>
         ${this.photosOn() ? `<section class="hd-photo" aria-label="Family photos">
