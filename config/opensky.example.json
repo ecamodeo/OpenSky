@@ -63,12 +63,13 @@
   },
 
   "sports": {
-    "_readme": "A row of team cards at the bottom of the Home page. Two kinds of card: an ESPN team (league + team code — same list the Header's sports pill uses, ex. nfl/nba/mlb/nhl/epl/afl…) or a Home Assistant calendar entity (an iCal feed HA subscribes to — for college teams and anything else ESPN doesn't carry). alwaysShow keeps the card visible even when no game falls in the window.",
+    "_readme": "A row of team cards at the bottom of the Home page. Two kinds of card: an ESPN team (league + team code — same list the Header's sports pill uses, ex. nfl/nba/mlb/nhl/epl/afl…) or a Home Assistant calendar entity (an iCal feed HA subscribes to — for college teams and anything else ESPN doesn't carry). alwaysShow keeps the card visible even when no game falls in the window. opponentLogoFeed (haCalendar only): a Sidearm Sports calendar RSS whose <s:opponent>/<s:opponentlogo> pairs are used to fill in the opposing-team logo (an HA calendar has no logos). opponentLogos: a manual name→URL map for opponents the feed doesn't have, or to override one. Wins over the feed. Add an entry per spelling (e.g. a typo variant) to catch both.",
     "refreshMinutes": 5,
     "hideAfterDays": 30,
     "cards": [
       { "league": "nfl", "team": "BUF", "name": "Bills", "color": "#00338d" },
-      { "source": "haCalendar", "entity": "calendar.baseball_fredoniabluedevils_com", "team": "FRE", "name": "Fredonia", "logo": "", "color": "#002855", "alwaysShow": true }
+      { "source": "haCalendar", "entity": "calendar.baseball_fredoniabluedevils_com", "team": "FRE", "name": "Fredonia", "logo": "", "color": "#002855", "alwaysShow": true,
+        "opponentLogoFeed": "https://fredoniabluedevils.com/calendar.ashx/calendar.rss?sport_id=1" }
     ]
   },
 

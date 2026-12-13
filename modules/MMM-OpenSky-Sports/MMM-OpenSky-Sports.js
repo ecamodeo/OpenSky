@@ -39,6 +39,8 @@ Module.register("MMM-OpenSky-Sports", {
         key, source: "haCalendar", entity: card.entity,
         team: String(card.team || "").toUpperCase(), name: card.name || "", logo: card.logo || "",
         opponentAbbr: card.opponentAbbr || "",
+        opponentLogoFeed: card.opponentLogoFeed || "",
+        opponentLogos: card.opponentLogos || null,
         daysAhead: this.config.hideAfterDays
       });
     } else if (card.league && card.team) {

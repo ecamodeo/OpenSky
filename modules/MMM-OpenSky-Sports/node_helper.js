@@ -157,7 +157,77 @@ async function fetchHaCalendar(entity, card, daysAhead) {
   if (!Array.isArray(events)) throw new Error("HA calendar returned a non-array response");
   const games = events.map((ev) => haEventToGame(ev, card)).filter(Boolean).sort((a, b) => a.start - b.start);
   // Prefer an in-progress one, else the soonest upcoming
-  return games.find((g) => g.state === "in") || games[0] || null;
+  const chosen = games.find((g) => g.state === "in") || games[0] || null;
+  // Enrich the opponent with its logo. HA's calendar API carries none, so we look them up from either a
+  // Sidearm-style RSS (covers most opponents automatically) or a per-card manual map (for opponents the
+  // feed doesn't have and typo-aliases). Manual map wins — it's the user's intentional override.
+  if (chosen) {
+    let logo = null;
+    if (card.opponentLogos && typeof card.opponentLogos === "object") {
+      const overrides = new Map(Object.entries(card.opponentLogos).filter(([k, v]) => k && v));
+      logo = findLogo(overrides, chosen.them.name) || findLogo(overrides, chosen.them.abbr);
+    }
+    if (!logo && card.opponentLogoFeed) {
+      try {
+        const rssMap = await getOpponentLogos(card.opponentLogoFeed);
+        logo = findLogo(rssMap, chosen.them.name) || findLogo(rssMap, chosen.them.abbr);
+      } catch (e) {
+        console.warn(`[sports] opponent-logo feed fetch failed: ${e.message}`);
+      }
+    }
+    if (logo) chosen.them.logo = logo;
+  }
+  return chosen;
+}
+
+// Opponent-logo map cache: one entry per feed URL, refreshed every hour. Keyed-by-URL so a user with
+// several HA calendars (baseball, softball, …) can point each at its own Sidearm sport feed.
+const LOGOS_TTL_MS = 60 * 60 * 1000;
+const _logoCache = new Map();   // url → { map: Map<string,string>, at: number }
+
+async function getOpponentLogos(feedUrl) {
+  const hit = _logoCache.get(feedUrl);
+  if (hit && Date.now() - hit.at < LOGOS_TTL_MS) return hit.map;
+  const res = await fetch(feedUrl, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`opponent-logo feed HTTP ${res.status}`);
+  const xml = await res.text();
+  const map = parseSidearmLogos(xml);
+  _logoCache.set(feedUrl, { map, at: Date.now() });
+  return map;
+}
+
+// Pull every <item>…<s:opponent>X</s:opponent>…<s:opponentlogo>Y</s:opponentlogo>…</item> pair out of a
+// Sidearm calendar RSS. A ~30-game feed is ~27KB — fast enough that a hand-rolled regex beats pulling in
+// an XML lib. Empty opponentlogo entries are skipped (common for the first few games of the season
+// before an opponent's logo has been uploaded).
+function parseSidearmLogos(xml) {
+  const map = new Map();
+  const itemRe = /<item\b[\s\S]*?<\/item>/g;
+  let m;
+  while ((m = itemRe.exec(xml))) {
+    const block = m[0];
+    const opp = (block.match(/<s:opponent>([\s\S]*?)<\/s:opponent>/) || [])[1];
+    const logo = (block.match(/<s:opponentlogo>([\s\S]*?)<\/s:opponentlogo>/) || [])[1];
+    const name = (opp || "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
+    const url = (logo || "").trim();
+    if (name && url && !map.has(name)) map.set(name, url);
+  }
+  return map;
+}
+
+// Look up a name with progressively more forgiving matching: exact → case-insensitive → whitespace +
+// punctuation stripped. Handles minor spelling drift ("William Peace" vs "Willlam Peace") only when the
+// user has set up an alias themselves; a straight typo-tolerance match would be too eager.
+function findLogo(map, name) {
+  const n = String(name || "").trim();
+  if (!n) return null;
+  if (map.has(n)) return map.get(n);
+  const lc = n.toLowerCase();
+  for (const [k, v] of map) if (k.toLowerCase() === lc) return v;
+  const strip = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const nn = strip(n);
+  for (const [k, v] of map) if (strip(k) === nn) return v;
+  return null;
 }
 
 module.exports = NodeHelper.create({
@@ -168,7 +238,7 @@ module.exports = NodeHelper.create({
       let found = null;
       if (p.source === "haCalendar") {
         if (!p.entity) throw new Error("haCalendar card has no entity");
-        found = await fetchHaCalendar(p.entity, { team: p.team, name: p.name, logo: p.logo, opponentAbbr: p.opponentAbbr }, daysAhead);
+        found = await fetchHaCalendar(p.entity, { team: p.team, name: p.name, logo: p.logo, opponentAbbr: p.opponentAbbr, opponentLogoFeed: p.opponentLogoFeed, opponentLogos: p.opponentLogos }, daysAhead);
       } else {
         const leaguePath = LEAGUES[p.league];
         if (!leaguePath) throw new Error(`unknown league "${p.league}"`);
