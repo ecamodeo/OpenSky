@@ -68,6 +68,17 @@
     "preset": ""
   },
 
+  "presence": {
+    "_readme": "Who-is-where strip above the calendar on the Home page. Each member gets an avatar (HA person entity's picture, falls back to their initial) with a color ring that matches the calendar color for a member of the same name (calendar.colors.calendars[name]). entity should be a person.* or device_tracker.* that resolves to a zone name; Life360's device_tracker.life360_* exposes 'moving'/'speed' attributes that we surface as 'Driving'.",
+    "refreshSeconds": 30,
+    "members": [
+      { "name": "Eric", "entity": "person.eric" },
+      { "name": "Andrea", "entity": "person.andrea" },
+      { "name": "Gio", "entity": "person.giovanni" },
+      { "name": "Mia", "entity": "person.mia" }
+    ]
+  },
+
   "cameras": {
     "_readme": "Live MJPEG camera tiles, rendered as a column inside the Lists card (replaces one list column). Up to 2 feeds, stacked. entity is the Home Assistant camera entity used for the always-on tile — use your lowest-resolution channel to keep CPU down. highResEntity is the entity swapped in when the user taps the tile for a full-screen view (usually a medium or high channel). Needs homeassistant.url + homeassistant.token in secrets.json. The token stays on the Pi: the browser only talks to /opensky-camera/… and the Pi proxies to HA.",
     "feeds": [

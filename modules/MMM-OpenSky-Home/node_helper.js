@@ -24,6 +24,28 @@ module.exports = NodeHelper.create({
         res.sendStatus(504);
       }
     });
+    // HA person entity's picture (opt-in: only `person.*` allowed). The browser's <img> never sees the HA
+    // token. Cache a bit so the Home refresh doesn't hammer HA every poll.
+    this.expressApp.get("/opensky-presence-avatar/:entity", async (req, res) => {
+      const entity = String(req.params.entity || "");
+      if (!/^person\.[A-Za-z0-9_-]{1,120}$/.test(entity)) return res.sendStatus(400);
+      const haUrl = String(secret("homeassistant.url") || "").replace(/\/+$/, "");
+      const token = secret("homeassistant.token");
+      if (!haUrl || !token) return res.sendStatus(503);
+      try {
+        const stateR = await fetch(`${haUrl}/api/states/${encodeURIComponent(entity)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
+        if (!stateR.ok) return res.sendStatus(stateR.status);
+        const d = await stateR.json();
+        const pic = d.attributes && d.attributes.entity_picture;
+        if (!pic) return res.sendStatus(404);
+        const picUrl = /^https?:/.test(pic) ? pic : `${haUrl}${pic}`;
+        const imgR = await fetch(picUrl, { headers: picUrl.startsWith(haUrl) ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(10000) });
+        if (!imgR.ok) return res.sendStatus(imgR.status);
+        res.set("Content-Type", imgR.headers.get("content-type") || "image/jpeg");
+        res.set("Cache-Control", "max-age=300");   // 5-min cache; presence refreshes every 30s so this is fine
+        res.send(Buffer.from(await imgR.arrayBuffer()));
+      } catch (e) { res.sendStatus(502); }
+    });
     // Live MJPEG from a Home Assistant camera entity — the token never leaves the Pi. Browser's <img>
     // hits us; we hit HA with the Bearer token and pipe the multipart/x-mixed-replace response straight
     // back. A closed client (page change, fullscreen opened) destroys the upstream so HA stops working.
@@ -62,6 +84,14 @@ module.exports = NodeHelper.create({
           ? `Add photos from your phone\nSettings → Set up from your phone → Photos\nor put them in ${folder} on the Pi${this.settings.usb !== false ? ", or a folder named OpenSky on a USB stick" : ""}`
           : e.message;
         this.sendSocketNotification("PHOTO_ERROR", { message });
+      }
+    } else if (n === "PRESENCE_REFRESH") {
+      try {
+        const members = Array.isArray(p && p.members) ? p.members : [];
+        const res = await this._fetchPresence(members);
+        this.sendSocketNotification("PRESENCE", { members: res });
+      } catch (e) {
+        this.sendSocketNotification("PRESENCE_ERROR", { message: e.message });
       }
     } else if (n === "PHOTO_SEND") {
       try {
@@ -114,5 +144,32 @@ module.exports = NodeHelper.create({
     });
     if (notifyRes.status === 401) throw new Error("HA refused the token");
     if (!notifyRes.ok) throw new Error(`HA notify HTTP ${notifyRes.status}`);
+  },
+
+  // Poll HA for each presence member's person/device_tracker entity. Returns per-member:
+  //   { name, entity, state (raw HA state), label (friendly: Home/Away/Driving/zone), since (ISO), hasPhoto }
+  // The client turns label + since + color into pills. `since` is included unconditionally; the client
+  // decides when to surface it ("only when > 10 min", etc).
+  async _fetchPresence(members) {
+    const haUrl = String(secret("homeassistant.url") || "").replace(/\/+$/, "");
+    const token = secret("homeassistant.token");
+    if (!haUrl || !token) throw new Error("Home Assistant isn't set up");
+    return Promise.all(members.map(async (m) => {
+      try {
+        const r = await fetch(`${haUrl}/api/states/${encodeURIComponent(m.entity)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
+        if (!r.ok) return { name: m.name, entity: m.entity, state: null, label: "Unknown", since: null, hasPhoto: false };
+        const d = await r.json();
+        const state = String(d.state || "unknown");
+        const attrs = d.attributes || {};
+        const moving = !!(attrs.moving === true || attrs.driving === true || Number(attrs.speed) > 1);
+        let label;
+        if (state === "home") label = "Home";
+        else if (state === "not_home") label = moving ? "Driving" : "Away";
+        else label = state;   // a zone name as-is ("Gio's Apt", "Work", …)
+        return { name: m.name, entity: m.entity, state, label, since: d.last_changed || null, hasPhoto: !!attrs.entity_picture };
+      } catch (e) {
+        return { name: m.name, entity: m.entity, state: null, label: "Unreachable", since: null, hasPhoto: false };
+      }
+    }));
   }
 });

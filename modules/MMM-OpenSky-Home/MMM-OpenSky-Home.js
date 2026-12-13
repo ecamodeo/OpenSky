@@ -24,6 +24,7 @@ Module.register("MMM-OpenSky-Home", {
     eventColors: null,           // calendar.colors from opensky.json
     photos: { enabled: true, provider: "folder", folder: null, usb: true, url: null, intervalSeconds: 30 },
     homeLists: [],               // names of lists to show on Home; empty = show all (see opensky.json lists.lists[].home)
+    presence: null,              // { members: [{name, entity}], refreshSeconds } — Life360 / HA person state strip above calendar
     pickup: null                 // resolved pickup schedule (see lib/client/pickup.js); null = no icons
   },
 
@@ -45,7 +46,6 @@ Module.register("MMM-OpenSky-Home", {
 
   locale() { return (typeof config !== "undefined" && config.locale) || "en-US"; },
 
-  resume() { this.startPhotos(); this.sendNotification("OPENSKY_LISTS_REFRESH"); this.render(); },
   suspend() {
     clearInterval(this.photoTimer); this.photoTimer = null;
     if (this.photoPreview) { this.photoPreview.remove(); this.photoPreview = null; }
@@ -55,7 +55,9 @@ Module.register("MMM-OpenSky-Home", {
       this.camOverlay.remove(); this.camOverlay = null;
     }
     if (this.camOverlayTimer) { clearTimeout(this.camOverlayTimer); this.camOverlayTimer = null; }
+    if (this.presenceTimer) { clearInterval(this.presenceTimer); this.presenceTimer = null; }
   },
+  resume() { this.startPhotos(); this.startPresence(); this.sendNotification("OPENSKY_LISTS_REFRESH"); this.render(); },
 
   notificationReceived(n, payload, sender) {
     // a calendar that keeps failing (wrong link, expired password…) gets a small notice — after 2 minutes, so a
@@ -91,6 +93,7 @@ Module.register("MMM-OpenSky-Home", {
       if (window.OpenSkyEventColors) window.OpenSkyEventColors.configure(this.config.eventColors);
       this.render();
       this.startPhotos();
+      this.startPresence();
       this.sendNotification("OPENSKY_LISTS_REFRESH");
     } else if (n === "OPENSKY_IDLE_RESET") {
       if (this.weekOffset !== 0) { this.weekOffset = 0; this.renderCalendar(); }
@@ -115,7 +118,9 @@ Module.register("MMM-OpenSky-Home", {
   getDom() {
     const root = document.createElement("div");
     root.className = "hd-root";
+    const presenceCfg = this.config.presence;
     root.innerHTML = `
+      ${presenceCfg && Array.isArray(presenceCfg.members) && presenceCfg.members.length ? `<div class="hd-presence" aria-label="Who's where"></div>` : ""}
       <section class="hd-card hd-calendar">
         <header class="hd-card-head">
           <span class="hd-card-label">${this.icon("calendar")} Calendar</span>
@@ -195,7 +200,52 @@ Module.register("MMM-OpenSky-Home", {
       this._pendingSend.btn.disabled = false;
       if (window.OpenSkyToast) window.OpenSkyToast(`Couldn't send: ${(p && p.message) || "unknown error"}`, "error");
       this._pendingSend = null;
+    } else if (n === "PRESENCE" && p && Array.isArray(p.members)) {
+      this.presence = p.members; this.renderPresence();
     }
+  },
+
+  // Poll HA for the configured presence members (person.* / device_tracker.* via the node helper) and
+  // refresh the top-of-Home strip. Interval runs from startPresence() and is torn down by suspend().
+  startPresence() {
+    const cfg = this.config.presence;
+    if (!cfg || !Array.isArray(cfg.members) || !cfg.members.length) return;
+    clearInterval(this.presenceTimer);
+    const fire = () => this.sendSocketNotification("PRESENCE_REFRESH", { members: cfg.members });
+    fire();
+    this.presenceTimer = setInterval(fire, Math.max(10, cfg.refreshSeconds || 30) * 1000);
+  },
+
+  renderPresence() {
+    if (!this.root || !Array.isArray(this.presence)) return;
+    const strip = this.root.querySelector(".hd-presence");
+    if (!strip) return;
+    const colorMap = (this.config.eventColors && this.config.eventColors.calendars) || {};
+    strip.innerHTML = "";
+    this.presence.forEach((m) => {
+      const colorName = colorMap[m.name] || "gray";
+      const pair = window.OpenSkyEventColors ? window.OpenSkyEventColors.pair(colorName) : ["#eee", "#9ca3af"];
+      const solid = pair[1];
+      const cell = document.createElement("div");
+      cell.className = "hd-presence-cell";
+      cell.style.setProperty("--pc", solid);
+      const av = document.createElement("div"); av.className = "hd-presence-av";
+      if (m.hasPhoto) {
+        const img = document.createElement("img"); img.alt = ""; img.src = `/opensky-presence-avatar/${encodeURIComponent(m.entity)}?v=${Math.floor(Date.now() / 300000)}`;
+        img.onerror = () => { img.remove(); av.classList.add("fallback"); av.textContent = (m.name[0] || "?").toUpperCase(); };
+        av.appendChild(img);
+      } else {
+        av.classList.add("fallback");
+        av.textContent = (m.name[0] || "?").toUpperCase();
+      }
+      cell.appendChild(av);
+      const txt = document.createElement("div"); txt.className = "hd-presence-text";
+      const name = document.createElement("div"); name.className = "hd-presence-name"; name.textContent = m.name;
+      const state = document.createElement("div"); state.className = "hd-presence-state"; state.textContent = m.label || "";
+      txt.appendChild(name); txt.appendChild(state);
+      cell.appendChild(txt);
+      strip.appendChild(cell);
+    });
   },
 
   // Preload, then crossfade. Two portrait photos → side by side, each filling its half. A single photo close to the

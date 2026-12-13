@@ -162,6 +162,9 @@ const PAGES = {
           maxEventsPerDay: 4,
           eventColors: (s.calendar && s.calendar.colors) || null,
           cameras: (s.cameras && Array.isArray(s.cameras.feeds)) ? { feeds: s.cameras.feeds.filter((c) => c && c.entity) } : null,   // live MJPEG tiles in the Lists card
+          presence: (s.presence && Array.isArray(s.presence.members))
+            ? { members: s.presence.members.filter((m) => m && m.name && m.entity), refreshSeconds: s.presence.refreshSeconds || 30 }
+            : null,
           photos: {
             enabled: !(s.photos && s.photos.enabled === false),
             provider: (s.photos && s.photos.provider) || "folder",
