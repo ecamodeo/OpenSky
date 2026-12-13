@@ -1,0 +1,88 @@
+/* MMM-OpenSky-Rooms node helper — talks to Home Assistant.
+ *   ROOMS_INIT { entities, refreshSeconds } → starts polling, answers ROOMS_STATE { states }
+ *   ROOMS_TOGGLE { entity }                 → POST /api/services/<domain>/toggle, then refreshes
+ *
+ * HA address + long-lived token: secrets.json → homeassistant.url / homeassistant.token.
+ */
+const path = require("path");
+const NodeHelper = require("node_helper");
+const { secret } = require(path.join(global.root_path, "modules", "opensky-lib", "secrets.js"));
+
+module.exports = NodeHelper.create({
+  start() {
+    this.entities = [];
+    this.refreshMs = 10000;
+    this.timer = null;
+  },
+
+  async socketNotificationReceived(n, p) {
+    if (n === "ROOMS_INIT") {
+      this.entities = (p && Array.isArray(p.entities)) ? p.entities.filter(Boolean) : [];
+      this.refreshMs = Math.max(5, Number(p && p.refreshSeconds) || 10) * 1000;
+      clearInterval(this.timer);
+      await this.poll();
+      this.timer = setInterval(() => this.poll(), this.refreshMs);
+    } else if (n === "ROOMS_TOGGLE" && p && p.entity) {
+      try { await this.toggle(p.entity); await this.poll(); }
+      catch (e) { this.sendSocketNotification("ROOMS_ERROR", { message: e.message }); }
+    }
+  },
+
+  async poll() {
+    if (!this.entities.length) return;
+    try {
+      const states = await this.fetchStates(this.entities);
+      this.sendSocketNotification("ROOMS_STATE", { states });
+    } catch (e) {
+      this.sendSocketNotification("ROOMS_ERROR", { message: e.message });
+    }
+  },
+
+  async fetchStates(entities) {
+    const url = String(secret("homeassistant.url") || "").replace(/\/+$/, "");
+    const token = secret("homeassistant.token");
+    if (!url || !token) throw new Error("Home Assistant isn't set up — add homeassistant.url and homeassistant.token to secrets.json");
+    const headers = { Authorization: `Bearer ${token}` };
+    const out = {};
+    // Parallel per-entity GETs. HA also exposes a bulk /api/states (returns everything) but for N=10..30 the
+    // per-entity path is simpler and roughly as fast.
+    await Promise.all(entities.map(async (entity) => {
+      try {
+        const r = await fetch(`${url}/api/states/${encodeURIComponent(entity)}`, { headers, signal: AbortSignal.timeout(8000) });
+        if (!r.ok) { out[entity] = { state: "unavailable", attrs: {}, lastChanged: null }; return; }
+        const d = await r.json();
+        out[entity] = { state: String(d.state || "unknown"), attrs: d.attributes || {}, lastChanged: d.last_changed || null };
+      } catch (e) {
+        out[entity] = { state: "unavailable", attrs: {}, lastChanged: null };
+      }
+    }));
+    return out;
+  },
+
+  // POST /api/services/<domain>/toggle for anything with a toggle action; lock uses lock/unlock pair based
+  // on current state (fetch inline). Switches and lights support toggle natively.
+  async toggle(entity) {
+    const url = String(secret("homeassistant.url") || "").replace(/\/+$/, "");
+    const token = secret("homeassistant.token");
+    if (!url || !token) throw new Error("Home Assistant isn't set up");
+    const domain = String(entity.split(".")[0] || "");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    let service;
+    if (domain === "lock") {
+      const cur = await fetch(`${url}/api/states/${encodeURIComponent(entity)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
+      const st = cur.ok ? (await cur.json()).state : "locked";
+      service = st === "locked" ? "unlock" : "lock";
+    } else if (domain === "cover") {
+      const cur = await fetch(`${url}/api/states/${encodeURIComponent(entity)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
+      const st = cur.ok ? (await cur.json()).state : "closed";
+      service = st === "open" ? "close_cover" : "open_cover";
+    } else {
+      service = "toggle";
+    }
+    const r = await fetch(`${url}/api/services/${encodeURIComponent(domain)}/${encodeURIComponent(service)}`, {
+      method: "POST", headers, body: JSON.stringify({ entity_id: entity }), signal: AbortSignal.timeout(10000)
+    });
+    if (r.status === 401) throw new Error("HA refused the token");
+    if (!r.ok) throw new Error(`HA ${domain}/${service} HTTP ${r.status}`);
+  }
+});

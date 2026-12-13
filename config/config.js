@@ -45,6 +45,7 @@ const PAGE_INFO = {
   home: { label: "Home" },
   calendar: { label: "Calendar" },
   lists: { label: "Lists" },
+  rooms: { label: "Rooms", icon: "smarthome" },
   smarthome: { label: "Smart Home" },
   wordgame: { label: "Word Game" },
   timer: { label: "Timer" },
@@ -201,6 +202,16 @@ const PAGES = {
     module: "MMM-OpenSky-ListsPage",
     position: "fullscreen_above",
     config: { columns: (s.lists && s.lists.columns) || 4 }
+  }],
+  rooms: () => [{
+    module: "MMM-OpenSky-Rooms",
+    position: "fullscreen_above",
+    config: {
+      rooms: (s.rooms && Array.isArray(s.rooms.rooms)) ? s.rooms.rooms.filter((r) => r && (r.id || r.name)) : [],
+      names: (s.rooms && s.rooms.names && typeof s.rooms.names === "object") ? s.rooms.names : {},
+      climate: (s.rooms && s.rooms.climate && s.rooms.climate.entity) ? s.rooms.climate : null,
+      refreshSeconds: (s.rooms && Number.isFinite(s.rooms.refreshSeconds)) ? s.rooms.refreshSeconds : 10
+    }
   }],
   wordgame: () => [{
     module: "MMM-OpenSky-WordGame",

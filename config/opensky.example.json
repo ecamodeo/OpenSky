@@ -79,6 +79,28 @@
     ]
   },
 
+  "rooms": {
+    "_readme": "Room-based control dashboard (sidebar \"Rooms\" page; add \"rooms\" to pages[] to enable). Each room lists HA entities (light.*, switch.*, lock.*, cover.*). Tapping toggles the state via HA. `names` overrides a device's label (friendly_name is used when omitted). `climate` surfaces a thermostat card at the top. Needs homeassistant.url + homeassistant.token in secrets.json.",
+    "refreshSeconds": 10,
+    "climate": { "entity": "climate.main", "label": "Thermostat" },
+    "rooms": [
+      { "id": "kitchen", "name": "Kitchen",
+        "devices": ["light.kitchen_main_lights", "light.kitchen_island_lights"] },
+      { "id": "family", "name": "Family Room",
+        "devices": ["light.family_room_main_lights"] },
+      { "id": "entry", "name": "Front Door + Outside",
+        "devices": ["lock.front_door_lock", "light.porch", "light.driveway", "light.deck", "light.garage"] }
+    ],
+    "names": {
+      "light.kitchen_main_lights": "Main",
+      "light.kitchen_island_lights": "Island",
+      "light.family_room_main_lights": "Main",
+      "lock.front_door_lock": "Front Door",
+      "light.porch": "Porch", "light.driveway": "Driveway",
+      "light.deck": "Deck", "light.garage": "Garage"
+    }
+  },
+
   "cameras": {
     "_readme": "Live MJPEG camera tiles, rendered as a column inside the Lists card (replaces one list column). Up to 2 feeds, stacked. entity is the Home Assistant camera entity used for the always-on tile — use your lowest-resolution channel to keep CPU down. highResEntity is the entity swapped in when the user taps the tile for a full-screen view (usually a medium or high channel). Needs homeassistant.url + homeassistant.token in secrets.json. The token stays on the Pi: the browser only talks to /opensky-camera/… and the Pi proxies to HA.",
     "feeds": [
