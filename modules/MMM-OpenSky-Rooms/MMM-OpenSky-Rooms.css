@@ -161,6 +161,65 @@
 .rm-device-state { font-size: 14px; font-weight: 700; color: #9ca3af; white-space: nowrap; }
 .rm-device.is-active .rm-device-state { color: var(--os-accent, #c2410c); }
 
+/* Visual feedback while finger is held (half-second before brightness opens) */
+.rm-device.is-pressing { transform: scale(.98); background: rgba(255, 138, 101, .15); }
+
+/* Brightness bottom-sheet overlay (long-press a light) */
+.rm-bright-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9996;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, .55);
+  animation: rm-bright-in .15s ease-out;
+}
+@keyframes rm-bright-in { from { opacity: 0; } to { opacity: 1; } }
+.rm-bright-sheet {
+  width: min(560px, 100%);
+  padding: 22px 28px 26px;
+  border-radius: 28px;
+  background: #ffffff;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+  box-sizing: border-box;
+}
+.rm-bright-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.rm-bright-name { font-size: 20px; font-weight: 800; color: #1f2937; }
+.rm-bright-val { font-size: 32px; font-weight: 900; color: var(--os-accent, #e8663f); font-variant-numeric: tabular-nums; }
+.rm-bright-slider {
+  width: 100%;
+  height: 54px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.rm-bright-slider::-webkit-slider-runnable-track {
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(to right, var(--os-accent, #e8663f), var(--os-accent, #e8663f)) no-repeat,
+              var(--os-accent-soft, #ffd8c9);
+  background-size: calc(var(--val, 50) * 1%) 100%, 100% 100%;
+}
+.rm-bright-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 44px;
+  height: 44px;
+  margin-top: -15px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--os-accent, #e8663f);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+}
+
 /* Lock gets its own flavor */
 .rm-dev-lock .rm-device-ic { background: #f3f4f6; }
 .rm-dev-lock.is-active { background: #e6f4ec; color: #22603f; }

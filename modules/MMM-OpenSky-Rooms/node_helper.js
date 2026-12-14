@@ -22,6 +22,15 @@ module.exports = NodeHelper.create({
       clearInterval(this.timer);
       await this.poll();
       this.timer = setInterval(() => this.poll(), this.refreshMs);
+    } else if (n === "ROOMS_BRIGHTNESS" && p && p.entity) {
+      try {
+        await this.setBrightness(p.entity, Number(p.brightnessPct));
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        const states = await this.fetchStates([p.entity]);
+        this.sendSocketNotification("ROOMS_STATE", { states });
+      } catch (e) {
+        this.sendSocketNotification("ROOMS_ERROR", { message: e.message });
+      }
     } else if (n === "ROOMS_TOGGLE" && p && p.entity) {
       try {
         await this.toggle(p.entity);
@@ -92,5 +101,22 @@ module.exports = NodeHelper.create({
     });
     if (r.status === 401) throw new Error("HA refused the token");
     if (!r.ok) throw new Error(`HA ${domain}/${service} HTTP ${r.status}`);
+  },
+
+  // Set a light's brightness (0-100%). 0 turns it off, anything else uses light.turn_on so even an off
+  // light comes back on at the chosen level.
+  async setBrightness(entity, pct) {
+    const url = String(secret("homeassistant.url") || "").replace(/\/+$/, "");
+    const token = secret("homeassistant.token");
+    if (!url || !token) throw new Error("Home Assistant isn't set up");
+    const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    const service = clamped === 0 ? "turn_off" : "turn_on";
+    const body = clamped === 0 ? { entity_id: entity } : { entity_id: entity, brightness: Math.round((clamped / 100) * 255) };
+    const r = await fetch(`${url}/api/services/light/${service}`, {
+      method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
+    });
+    if (r.status === 401) throw new Error("HA refused the token");
+    if (!r.ok) throw new Error(`HA light/${service} HTTP ${r.status}`);
   }
 });

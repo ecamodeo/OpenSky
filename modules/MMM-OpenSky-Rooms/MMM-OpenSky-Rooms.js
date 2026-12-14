@@ -197,8 +197,57 @@ Module.register("MMM-OpenSky-Rooms", {
     row.appendChild(this._deviceIcon(domain));
     row.appendChild(label);
     row.appendChild(stateEl);
-    row.onclick = () => this.toggleEntity(entity, row);
+    // Tap → toggle. Long-press on a dimmable light → brightness sheet. Other domains just toggle.
+    if (domain === "light") {
+      let timer = null, moved = false;
+      row.addEventListener("pointerdown", (e) => {
+        moved = false;
+        timer = setTimeout(() => { timer = null; this.openBrightness(entity); }, 500);
+        row.classList.add("is-pressing");
+      });
+      const cancelPress = () => { if (timer) { clearTimeout(timer); timer = null; } row.classList.remove("is-pressing"); };
+      row.addEventListener("pointermove", (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) moved = true; });
+      row.addEventListener("pointerup", () => { if (timer && !moved) { cancelPress(); this.toggleEntity(entity, row); } else cancelPress(); });
+      row.addEventListener("pointerleave", cancelPress);
+      row.addEventListener("pointercancel", cancelPress);
+    } else {
+      row.onclick = () => this.toggleEntity(entity, row);
+    }
     return row;
+  },
+
+  // Bottom-sheet overlay with a single big slider. Drags are debounced to 60 Hz-ish; final release sends
+  // a last value so the light settles at the exact level the user picked.
+  openBrightness(entity) {
+    if (this.brightnessSheet) return;
+    const st = this.states[entity] || {};
+    const attrs = st.attrs || {};
+    const cur = Number.isFinite(Number(attrs.brightness)) ? Math.round((Number(attrs.brightness) / 255) * 100) : (st.state === "on" ? 100 : 0);
+    const overlay = document.createElement("div");
+    overlay.className = "rm-bright-overlay";
+    overlay.innerHTML = `
+      <div class="rm-bright-sheet" role="dialog" aria-label="Brightness">
+        <div class="rm-bright-head">
+          <span class="rm-bright-name"></span>
+          <span class="rm-bright-val">${cur}%</span>
+        </div>
+        <input class="rm-bright-slider" type="range" min="0" max="100" value="${cur}" aria-label="Brightness percent">
+      </div>`;
+    overlay.querySelector(".rm-bright-name").textContent = this._nameFor(entity);
+    const close = () => { overlay.remove(); this.brightnessSheet = null; if (this._brTimer) { clearTimeout(this._brTimer); this._brTimer = null; } };
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+    const slider = overlay.querySelector(".rm-bright-slider");
+    const valEl = overlay.querySelector(".rm-bright-val");
+    const send = (pct) => this.sendSocketNotification("ROOMS_BRIGHTNESS", { entity, brightnessPct: pct });
+    slider.addEventListener("input", () => {
+      const pct = Number(slider.value);
+      valEl.textContent = `${pct}%`;
+      if (this._brTimer) clearTimeout(this._brTimer);
+      this._brTimer = setTimeout(() => send(pct), 60);
+    });
+    slider.addEventListener("change", () => send(Number(slider.value)));   // final value on release
+    document.body.appendChild(overlay);
+    this.brightnessSheet = overlay;
   },
 
   _stateLabel(domain, state) {
