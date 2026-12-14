@@ -38,6 +38,49 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.applyAccent(this.config.accent);
     this.applyScale();
     window.addEventListener("resize", () => this.applyScale());
+    this.installDragToScroll();
+  },
+
+  // Drag-to-scroll shim. The Pi's USB touchscreens report as a mouse under Linux, so Chromium never
+  // engages its built-in touch panning — vertical lists (Rooms, Settings, …) feel dead. This finds
+  // the nearest overflow:auto ancestor of a pointerdown and converts drag motion into scrollTop.
+  // Short drags (< 8 px) are treated as taps — the regular click still fires on the pressed button.
+  installDragToScroll() {
+    let drag = null;
+    const findScrollable = (el) => {
+      while (el && el !== document.body) {
+        const cs = getComputedStyle(el);
+        if ((cs.overflowY === "auto" || cs.overflowY === "scroll") && el.scrollHeight > el.clientHeight) return el;
+        el = el.parentElement;
+      }
+      return null;
+    };
+    document.addEventListener("pointerdown", (e) => {
+      if (e.button !== undefined && e.button > 0) return;   // right-click, middle-click, etc.
+      if (e.target.closest("input[type='range'], .rm-bright-slider")) return;   // sliders set their own value by drag
+      const el = findScrollable(e.target);
+      if (!el) return;
+      drag = { el, startY: e.clientY, startScroll: el.scrollTop, moved: false };
+    }, { capture: true, passive: true });
+    document.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const dy = e.clientY - drag.startY;
+      if (!drag.moved && Math.abs(dy) < 8) return;   // below the threshold — still looks like a tap
+      drag.moved = true;
+      drag.el.scrollTop = drag.startScroll - dy;
+    }, { capture: true, passive: true });
+    const end = (e) => {
+      if (!drag) return;
+      // If we actually scrolled, swallow the trailing click so we don't accidentally toggle a button under the finger
+      if (drag.moved) {
+        const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener("click", swallow, true); };
+        document.addEventListener("click", swallow, true);
+        setTimeout(() => document.removeEventListener("click", swallow, true), 400);
+      }
+      drag = null;
+    };
+    document.addEventListener("pointerup", end, { capture: true, passive: true });
+    document.addEventListener("pointercancel", end, { capture: true, passive: true });
   },
 
   // OpenSky is laid out for 1920×1080; other screens get the same layout scaled to fit (a 1280×720 screen at 2/3,

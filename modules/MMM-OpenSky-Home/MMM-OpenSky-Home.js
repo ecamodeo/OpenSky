@@ -577,20 +577,25 @@ Module.register("MMM-OpenSky-Home", {
     });
   },
 
-  // One column in the Lists card. Two low-res MJPEG tiles stacked. Tap a tile → full-screen live view
-  // using highResEntity (medium-res channel); close by tapping anywhere on the overlay.
+  // One column in the Lists card. Two snapshot tiles stacked, each refreshed on a slow interval.
+  // We intentionally don't stream MJPEG — decoding a continuous stream spun the Pi's fans. Tap a
+  // tile → full-screen snapshot view (faster refresh); close by tapping anywhere on the overlay.
   renderCameraColumn(feeds) {
     const col = document.createElement("div");
     col.className = "hd-cam-column";
+    if (this._camTileTimers) this._camTileTimers.forEach((id) => clearInterval(id));
+    this._camTileTimers = [];
     feeds.forEach((cam) => {
       const tile = document.createElement("button");
       tile.className = "hd-cam-tile";
       tile.title = cam.name || cam.entity;
       const img = document.createElement("img");
-      img.alt = ""; img.src = `/opensky-camera/${encodeURIComponent(cam.entity)}/stream`;
+      img.alt = "";
+      const refresh = () => { img.src = `/opensky-camera/${encodeURIComponent(cam.entity)}?t=${Date.now()}`; };
+      refresh();
+      this._camTileTimers.push(setInterval(refresh, 15000));   // every 15s is plenty for a glance tile
       const label = document.createElement("span"); label.className = "hd-cam-name"; label.textContent = cam.name || cam.entity;
-      const badge = document.createElement("span"); badge.className = "hd-cam-badge"; badge.textContent = "LIVE";
-      tile.appendChild(img); tile.appendChild(label); tile.appendChild(badge);
+      tile.appendChild(img); tile.appendChild(label);
       tile.onclick = (e) => { e.stopPropagation(); this.openCameraFullscreen(cam); };
       col.appendChild(tile);
     });
@@ -603,11 +608,15 @@ Module.register("MMM-OpenSky-Home", {
     overlay.className = "hd-cam-overlay";
     const hi = cam.highResEntity || cam.entity;
     const img = document.createElement("img");
-    img.alt = ""; img.src = `/opensky-camera/${encodeURIComponent(hi)}/stream`;
+    img.alt = "";
+    const refresh = () => { img.src = `/opensky-camera/${encodeURIComponent(hi)}?t=${Date.now()}`; };
+    refresh();
+    const refreshTimer = setInterval(refresh, 2000);   // fullscreen updates every 2s — close to live without the CPU cost
     const name = document.createElement("div"); name.className = "hd-cam-overlay-name"; name.textContent = cam.name || cam.entity;
     overlay.appendChild(img); overlay.appendChild(name);
     const close = () => {
-      img.src = "";   // tear down the stream immediately so HA stops sending bytes
+      clearInterval(refreshTimer);
+      img.src = "";
       overlay.remove(); this.camOverlay = null;
       if (this.camOverlayTimer) { clearTimeout(this.camOverlayTimer); this.camOverlayTimer = null; }
     };

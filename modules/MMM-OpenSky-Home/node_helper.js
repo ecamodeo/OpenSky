@@ -46,27 +46,25 @@ module.exports = NodeHelper.create({
         res.send(Buffer.from(await imgR.arrayBuffer()));
       } catch (e) { res.sendStatus(502); }
     });
-    // Live MJPEG from a Home Assistant camera entity — the token never leaves the Pi. Browser's <img>
-    // hits us; we hit HA with the Bearer token and pipe the multipart/x-mixed-replace response straight
-    // back. A closed client (page change, fullscreen opened) destroys the upstream so HA stops working.
-    this.expressApp.get("/opensky-camera/:entity/stream", async (req, res) => {
+    // Single-frame snapshot from a Home Assistant camera entity — the token never leaves the Pi. We
+    // intentionally don't stream MJPEG here: decoding a continuous stream kept the Pi's fans spinning.
+    // The client refreshes <img>.src on a timer instead, so a fresh frame is fetched every few seconds.
+    this.expressApp.get("/opensky-camera/:entity", async (req, res) => {
       const entity = String(req.params.entity || "");
       if (!/^camera\.[A-Za-z0-9_-]{1,120}$/.test(entity)) return res.sendStatus(400);
       const haUrl = String(secret("homeassistant.url") || "").replace(/\/+$/, "");
       const token = secret("homeassistant.token");
       if (!haUrl || !token) return res.sendStatus(503);
-      let upstream;
       try {
-        upstream = await fetch(`${haUrl}/api/camera_proxy_stream/${encodeURIComponent(entity)}`, { headers: { Authorization: `Bearer ${token}` } });
-      } catch (e) { return res.sendStatus(502); }
-      if (!upstream.ok) return res.sendStatus(upstream.status);
-      res.set("Content-Type", upstream.headers.get("content-type") || "multipart/x-mixed-replace");
-      res.set("Cache-Control", "no-cache");
-      const { Readable } = require("stream");
-      const body = Readable.fromWeb(upstream.body);
-      req.on("close", () => body.destroy());
-      body.on("error", () => { try { res.end(); } catch (e) { /* already closed */ } });
-      body.pipe(res);
+        const r = await fetch(`${haUrl}/api/camera_proxy/${encodeURIComponent(entity)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!r.ok) return res.sendStatus(r.status);
+        res.set("Content-Type", r.headers.get("content-type") || "image/jpeg");
+        res.set("Cache-Control", "no-store");
+        res.send(Buffer.from(await r.arrayBuffer()));
+      } catch (e) { res.sendStatus(502); }
     });
   },
 
