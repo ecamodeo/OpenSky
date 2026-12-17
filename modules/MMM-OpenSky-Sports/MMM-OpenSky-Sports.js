@@ -45,6 +45,7 @@ Module.register("MMM-OpenSky-Sports", {
         team: String(card.team || "").toUpperCase(), name: card.name || "", logo: card.logo || "",
         opponentAbbr: card.opponentAbbr || "",
         opponentLogoFeed: card.opponentLogoFeed || "",
+        opponentLogoSchedule: card.opponentLogoSchedule || "",
         opponentLogos: card.opponentLogos || null,
         daysAhead: this.config.hideAfterDays
       });

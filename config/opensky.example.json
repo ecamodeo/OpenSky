@@ -124,14 +124,15 @@
   },
 
   "sports": {
-    "_readme": "Team cards (Home row + full Sports page). Three kinds of card: (1) a Team Tracker (HACS) sensor — entity: \"sensor.<team>_tracker\". Pair with calendar: \"calendar.<team>\" to fill the Sports page's Coming Up rail with future games. (2) An iCal / HA calendar — source: \"haCalendar\", entity: \"calendar.<name>\" (college teams, anything Team Tracker doesn't cover). opponentLogoFeed (a Sidearm Sports calendar RSS) fills in missing opponent logos; opponentLogos is a manual name→URL override map. (3) An ESPN team — league + team code (nfl/nba/mlb/nhl/epl/afl…). alwaysShow keeps the card visible even when no game falls in the window.",
+    "_readme": "Team cards (Home row + full Sports page). Three kinds of card: (1) a Team Tracker (HACS) sensor — entity: \"sensor.<team>_tracker\". Pair with calendar: \"calendar.<team>\" to fill the Sports page's Coming Up rail with future games. (2) An iCal / HA calendar — source: \"haCalendar\", entity: \"calendar.<name>\" (college teams, anything Team Tracker doesn't cover). Opponent logos come from (priority order): opponentLogos (manual name→URL override map, always wins) → opponentLogoSchedule (Sidearm schedule PAGE URL — best coverage) → opponentLogoFeed (Sidearm calendar RSS — fallback, often empty). (3) An ESPN team — league + team code (nfl/nba/mlb/nhl/epl/afl…). alwaysShow keeps the card visible even when no game falls in the window.",
     "refreshMinutes": 5,
     "hideAfterDays": 30,
     "cards": [
       { "entity": "sensor.bills_tracker", "calendar": "calendar.bills", "color": "#00338d" },
       { "entity": "sensor.sabres_tracker", "calendar": "calendar.sabres", "color": "#002654" },
-      { "source": "haCalendar", "entity": "calendar.baseball_fredoniabluedevils_com", "team": "FRE", "name": "Fredonia", "logo": "", "color": "#002855", "alwaysShow": true,
-        "opponentLogoFeed": "https://fredoniabluedevils.com/calendar.ashx/calendar.rss?sport_id=1" }
+      { "source": "haCalendar", "entity": "calendar.baseball_fredoniabluedevils_com", "team": "FRE", "name": "Fredonia", "logo": "https://fredoniabluedevils.com/images/logos/site/site.png", "color": "#002855", "alwaysShow": true,
+        "opponentLogoSchedule": "https://fredoniabluedevils.com/sports/baseball/schedule",
+        "opponentLogos": { "Batten": "", "William Peace": "", "Willlam Peace": "" } }
     ]
   },
 

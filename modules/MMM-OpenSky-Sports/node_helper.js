@@ -22,7 +22,7 @@ module.exports = NodeHelper.create({
         next = res.next;
       } else if (p.source === "haCalendar") {
         if (!p.entity) throw new Error("haCalendar card has no entity");
-        const card = { team: p.team, name: p.name, logo: p.logo, opponentAbbr: p.opponentAbbr, opponentLogoFeed: p.opponentLogoFeed, opponentLogos: p.opponentLogos };
+        const card = { team: p.team, name: p.name, logo: p.logo, opponentAbbr: p.opponentAbbr, opponentLogoFeed: p.opponentLogoFeed, opponentLogoSchedule: p.opponentLogoSchedule, opponentLogos: p.opponentLogos };
         const res = await sports.fetchHaSchedule(p.entity, card, daysAhead, 0, { secret });
         next = res.next;
       } else {

@@ -146,8 +146,9 @@ const PAGES = {
           league: c.league || null, team: c.team || null, name: c.name || null,
           source: c.source || null, entity: c.entity || null, calendar: c.calendar || null,
           color: c.color || null, logo: c.logo || null, alwaysShow: !!c.alwaysShow,
-          opponentLogoFeed: c.opponentLogoFeed || null,   // Sidearm RSS, used by haCalendar cards to fill in opponent logos
-          opponentLogos: (c.opponentLogos && typeof c.opponentLogos === "object") ? c.opponentLogos : null   // per-card override map, wins over the feed
+          opponentLogoFeed: c.opponentLogoFeed || null,   // Sidearm RSS (fallback) — mostly empty for non-conference opponents
+          opponentLogoSchedule: c.opponentLogoSchedule || null,   // Sidearm schedule PAGE (preferred) — covers almost all opponents
+          opponentLogos: (c.opponentLogos && typeof c.opponentLogos === "object") ? c.opponentLogos : null   // per-card override map, wins over everything
         }))
       : [];
     return [
@@ -221,6 +222,7 @@ const PAGES = {
           source: c.source || null, entity: c.entity || null, calendar: c.calendar || null,
           color: c.color || null, logo: c.logo || null, alwaysShow: !!c.alwaysShow,
           opponentLogoFeed: c.opponentLogoFeed || null,
+          opponentLogoSchedule: c.opponentLogoSchedule || null,
           opponentLogos: (c.opponentLogos && typeof c.opponentLogos === "object") ? c.opponentLogos : null
         }))
       : [];

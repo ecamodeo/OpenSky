@@ -37,7 +37,7 @@ module.exports = NodeHelper.create({
           } catch (e) { /* calendar is optional; keep whatever sensor gave us */ }
         }
       } else if (c.source === "haCalendar" && c.entity) {
-        const card = { team: c.team, name: c.name, logo: c.logo, opponentAbbr: c.opponentAbbr, opponentLogoFeed: c.opponentLogoFeed, opponentLogos: c.opponentLogos };
+        const card = { team: c.team, name: c.name, logo: c.logo, opponentAbbr: c.opponentAbbr, opponentLogoFeed: c.opponentLogoFeed, opponentLogoSchedule: c.opponentLogoSchedule, opponentLogos: c.opponentLogos };
         const res = await sports.fetchHaSchedule(c.entity, card, daysAhead, upcomingCount, { secret });
         next = res.next; upcoming = res.upcoming;
       } else if (c.league && c.team) {
