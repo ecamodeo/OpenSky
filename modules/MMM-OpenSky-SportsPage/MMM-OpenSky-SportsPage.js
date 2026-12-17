@@ -72,33 +72,31 @@ Module.register("MMM-OpenSky-SportsPage", {
     const color = this._safeColor(card.color);
     if (color) el.style.setProperty("--sp-team", color);
 
-    const league = this._leagueLabel(card);
     const next = st && st.next;
-    const title = card.name || card.team || card.entity || "Team";
+    // Prefer the LEAGUE pill the sensor gave us (e.g. "NFL"); fall back to the card's league/source
+    const league = (next && next.league) || this._leagueLabel(card);
+    // Team name for the card header — sensor supplies us.name; fall back to config
+    const title = (next && next.us && next.us.name) || (next && next.teamName) || card.name || card.team || "Team";
+
+    const head = `
+      <div class="sp-card-top">
+        <span class="sp-card-title">${this._esc(title)}${league ? ` <span class="sp-card-league">· ${this._esc(league)}</span>` : ""}</span>
+        ${next ? `<span class="sp-card-when">${this._esc(this._whenPill(next))}</span>` : ""}
+      </div>`;
 
     if (!st) {
-      el.innerHTML = `
-        <div class="sp-card-top"><span class="sp-card-league">${this._esc(league)}</span></div>
-        <div class="sp-card-loading">Loading…</div>
-        <div class="sp-card-bot">${this._esc(title)}</div>`;
+      el.innerHTML = head + `<div class="sp-card-empty">Loading…</div>`;
       return el;
     }
     if (st.error && !next) {
-      el.innerHTML = `
-        <div class="sp-card-top"><span class="sp-card-league">${this._esc(league)}</span></div>
-        <div class="sp-card-empty">${this._esc(st.error)}</div>
-        <div class="sp-card-bot">${this._esc(title)}</div>`;
+      el.innerHTML = head + `<div class="sp-card-empty">${this._esc(st.error)}</div>`;
       return el;
     }
     if (!next) {
-      el.innerHTML = `
-        <div class="sp-card-top"><span class="sp-card-league">${this._esc(league)}</span></div>
-        <div class="sp-card-empty">No game in the next ${this.config.hideAfterDays} days</div>
-        <div class="sp-card-bot">${this._esc(title)}</div>`;
+      el.innerHTML = head + `<div class="sp-card-empty">No game in the next ${this.config.hideAfterDays} days</div>`;
       return el;
     }
 
-    const when = this._whenPill(next);
     const t1 = next.us, t2 = next.them;
     const hero = next.state === "in"
       ? `<div class="sp-card-score">${this._esc(t1.score || "0")} – ${this._esc(t2.score || "0")}<div class="sp-card-live">${this._esc(next.detail || "LIVE")}</div></div>`
@@ -107,18 +105,14 @@ Module.register("MMM-OpenSky-SportsPage", {
       : `<div class="sp-card-time">${this._esc(this._fmtTime(next.start))}<div class="sp-card-date">${this._esc(this._fmtDayUpper(next.start))}</div></div>`;
 
     const home = next.home;
-    const venue = next.venue || (home ? "Home" : (t2.name ? `@ ${t2.name}` : "Away"));
+    const venue = next.venue;
     const footerParts = [
       home ? "Home" : "Away",
-      venue && venue !== (home ? "Home" : "Away") ? venue : "",
+      venue || "",
       next.network || ""
     ].filter(Boolean);
 
-    el.innerHTML = `
-      <div class="sp-card-top">
-        <span class="sp-card-league">${this._esc(league)}</span>
-        ${when ? `<span class="sp-card-when">${this._esc(when)}</span>` : ""}
-      </div>
+    el.innerHTML = head + `
       <div class="sp-card-matchup">
         <div class="sp-team sp-team-us">
           <div class="sp-team-logo">${this._logoImg(t1)}</div>
@@ -161,12 +155,12 @@ Module.register("MMM-OpenSky-SportsPage", {
       row.className = "sp-rail-row";
       const color = this._safeColor(card.color);
       if (color) row.style.setProperty("--sp-team", color);
-      const d = new Date(game.start);
       const dayLabel = this._fmtDayUpper(game.start);
       const time = this._fmtTime(game.start);
       const home = game.home;
       const opp = game.them;
       const matchTxt = `${home ? "vs" : "@"} ${opp.name || opp.abbr || "Opponent"}`;
+      const teamSub = (game.us && game.us.name) || game.teamName || card.name || card.team || "";
       row.innerHTML = `
         <div class="sp-rail-when">
           <div class="sp-rail-day">${this._esc(dayLabel)}</div>
@@ -174,7 +168,7 @@ Module.register("MMM-OpenSky-SportsPage", {
         </div>
         <div class="sp-rail-main">
           <div class="sp-rail-title">${this._logoImgInline(opp)}<span>${this._esc(matchTxt)}</span></div>
-          <div class="sp-rail-sub">${this._esc(card.name || card.team || "")}${game.network ? ` · ${this._esc(game.network)}` : ""}</div>
+          <div class="sp-rail-sub">${this._esc(teamSub)}${game.network ? ` · ${this._esc(game.network)}` : ""}</div>
         </div>`;
       list.appendChild(row);
     });
