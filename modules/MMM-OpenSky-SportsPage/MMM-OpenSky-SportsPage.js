@@ -74,9 +74,7 @@ Module.register("MMM-OpenSky-SportsPage", {
     if (color) el.style.setProperty("--sp-team", color);
 
     const next = st && st.next;
-    // Prefer the LEAGUE pill the sensor gave us (e.g. "NFL"); fall back to the card's league/source
     const league = (next && next.league) || this._leagueLabel(card);
-    // Team name for the card header — sensor supplies us.name; fall back to config
     const title = (next && next.us && next.us.name) || (next && next.teamName) || card.name || card.team || "Team";
 
     const head = `
@@ -85,16 +83,13 @@ Module.register("MMM-OpenSky-SportsPage", {
         ${next ? `<span class="sp-card-when">${this._esc(this._whenPill(next))}</span>` : ""}
       </div>`;
 
-    if (!st) {
-      el.innerHTML = head + `<div class="sp-card-empty">Loading…</div>`;
-      return el;
-    }
-    if (st.error && !next) {
-      el.innerHTML = head + `<div class="sp-card-empty">${this._esc(st.error)}</div>`;
-      return el;
-    }
-    if (!next) {
-      el.innerHTML = head + `<div class="sp-card-empty">No game in the next ${this.config.hideAfterDays} days</div>`;
+    if (!st) { el.innerHTML = head + `<div class="sp-card-empty">Loading…</div>`; return el; }
+    if (st.error && !next) { el.innerHTML = head + `<div class="sp-card-empty">${this._esc(st.error)}</div>`; return el; }
+    if (!next) { el.innerHTML = head + `<div class="sp-card-empty">No game in the next ${this.config.hideAfterDays} days</div>`; return el; }
+
+    // F1 (and any other single-competitor event) gets a solo-driver layout; team sports get the matchup grid.
+    if (next.league === "F1" || (card.entity && /f1/i.test(card.entity))) {
+      el.innerHTML = head + this._renderF1Body(card, next);
       return el;
     }
 
@@ -103,14 +98,14 @@ Module.register("MMM-OpenSky-SportsPage", {
       ? `<div class="sp-card-score">${this._esc(t1.score || "0")} – ${this._esc(t2.score || "0")}<div class="sp-card-live">${this._esc(next.detail || "LIVE")}</div></div>`
       : next.state === "post"
       ? `<div class="sp-card-score">${this._esc(t1.score || "0")} – ${this._esc(t2.score || "0")}<div class="sp-card-final">${t1.winner ? "W" : t2.winner ? "L" : "F"}</div></div>`
-      : `<div class="sp-card-time">${this._esc(this._fmtTime(next.start))}<div class="sp-card-date">${this._esc(this._fmtDayUpper(next.start))}</div></div>`;
+      : `<div class="sp-card-time">${this._esc(this._fmtTime(next.start))}<div class="sp-card-day">${this._esc(this._fmtDayLong(next.start))}</div></div>`;
 
     const home = next.home;
-    const venue = next.venue;
     const footerParts = [
       home ? "Home" : "Away",
-      venue || "",
-      next.network || ""
+      next.venue || "",
+      next.network || "",
+      next.odds || ""   // "BUF -3" style
     ].filter(Boolean);
 
     el.innerHTML = head + `
@@ -129,6 +124,52 @@ Module.register("MMM-OpenSky-SportsPage", {
       </div>
       <div class="sp-card-foot">${this._esc(footerParts.join(" · "))}</div>`;
     return el;
+  },
+
+  // F1 (single driver). Hero shows finishing position post-race, race-time countdown pre-race.
+  _renderF1Body(card, next) {
+    const driver = next.us || {};
+    const constructor = card.name || card.team || "";   // "Mercedes"
+    const pos = Number(next.us && next.us.score);
+    const hero = next.state === "post" && Number.isFinite(pos) && pos > 0
+      ? `<div class="sp-card-f1-pos"><span class="sp-card-f1-p">P</span>${pos}</div>`
+      : next.state === "in"
+      ? `<div class="sp-card-f1-pos">${this._esc(next.detail || "LIVE")}</div>`
+      : `<div class="sp-card-time">${this._esc(this._fmtTime(next.start))}<div class="sp-card-day">${this._esc(this._fmtDayLong(next.start))}</div></div>`;
+    const grandPrix = this._shortenGpName(next.eventName || "");
+    const city = (next.venue || "").split("·")[1] ? (next.venue || "").split("·")[1].trim() : "";
+    const circuit = (next.venue || "").split("·")[0] ? (next.venue || "").split("·")[0].trim() : "";
+    const footerParts = [circuit, next.network || ""].filter(Boolean);
+    return `
+      <div class="sp-f1-row">
+        <div class="sp-f1-driver">
+          <div class="sp-f1-flag">${this._logoImg(driver)}</div>
+          <div class="sp-f1-ident">
+            <div class="sp-f1-name">${this._esc(driver.name || "Driver")}</div>
+            <div class="sp-f1-team">${this._esc(constructor)} · Race</div>
+          </div>
+        </div>
+        <div class="sp-card-hero sp-card-hero-f1">${hero}</div>
+      </div>
+      ${grandPrix ? `<div class="sp-f1-gp">${this._esc(grandPrix)}${city ? ` <span class="sp-f1-city">· ${this._esc(city)}</span>` : ""}</div>` : ""}
+      <div class="sp-card-foot">${this._esc(footerParts.join(" · "))}</div>`;
+  },
+
+  // "Etihad Airways Abu Dhabi GP" → "Abu Dhabi GP". Strips the sponsor prefix.
+  _shortenGpName(full) {
+    if (!full) return "";
+    const m = String(full).match(/([A-Z][\w'\.]*(?:\s+[A-Z][\w'\.]*)*)\s+(Grand Prix|GP)\b/);
+    return m ? `${m[1]} ${m[2]}` : full;
+  },
+
+  _fmtDayLong(ms) {
+    const now = new Date();
+    const d = new Date(ms);
+    const sameDay = d.toDateString() === now.toDateString();
+    if (sameDay) return "TODAY";
+    const tom = new Date(now); tom.setDate(now.getDate() + 1);
+    if (d.toDateString() === tom.toDateString()) return "TOMORROW";
+    return d.toLocaleDateString(undefined, { weekday: "long" }).toUpperCase();
   },
 
   _renderRail(list) {
