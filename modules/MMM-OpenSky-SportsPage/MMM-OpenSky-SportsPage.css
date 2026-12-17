@@ -168,7 +168,7 @@
   display: grid; place-items: center;
   overflow: hidden;
 }
-.sp-f1-team-logo img, .sp-f1-team-logo svg { max-width: 100%; max-height: 100%; object-fit: contain; }
+.sp-f1-team-logo img, .sp-f1-team-logo svg { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 14px; }
 .sp-f1-ident { min-width: 0; }
 .sp-f1-name {
   display: flex; align-items: center; gap: 10px;
