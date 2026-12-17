@@ -149,32 +149,95 @@ Module.register("MMM-OpenSky-SportsPage", {
   },
 
   // F1 (single driver). Hero shows finishing position post-race, race-time countdown pre-race.
+  // Shows constructor logo (card.logo), driver flag + name, big P{pos}, Grand Prix line,
+  // podium strip (top 3 from last_play with user's driver highlighted), lap count pill.
   _renderF1Body(card, next) {
     const driver = next.us || {};
-    const constructor = card.name || card.team || "";   // "Mercedes"
+    const constructor = card.name || card.team || "";
     const pos = Number(next.us && next.us.score);
+    const tz = this._extractTz(next.clock);
     const hero = next.state === "post" && Number.isFinite(pos) && pos > 0
       ? `<div class="sp-card-f1-pos"><span class="sp-card-f1-p">P</span>${pos}</div>`
       : next.state === "in"
       ? `<div class="sp-card-f1-pos">${this._esc(next.detail || "LIVE")}</div>`
-      : `<div class="sp-card-time">${this._esc(this._fmtTime(next.start))}<div class="sp-card-day">${this._esc(this._fmtDayLong(next.start))}</div></div>`;
+      : `<div class="sp-card-hero-f1-pre"><div class="sp-card-time">${this._esc(this._fmtTime(next.start))}</div><div class="sp-card-day">${this._esc(this._fmtDayLong(next.start))}${tz ? ` · ${this._esc(tz)}` : ""}</div></div>`;
+
+    // Grand Prix + city: event_name "Etihad Airways Abu Dhabi GP" → "Abu Dhabi GP"; city from location
     const grandPrix = this._shortenGpName(next.eventName || "");
-    const city = (next.venue || "").split("·")[1] ? (next.venue || "").split("·")[1].trim() : "";
-    const circuit = (next.venue || "").split("·")[0] ? (next.venue || "").split("·")[0].trim() : "";
-    const footerParts = [circuit, next.network || ""].filter(Boolean);
+    const city = this._cityFromLocation(next.venue || "");
+    const circuit = this._circuitFromVenue(next.venue || "");
+
+    // Podium strip (top 3 from last_play). Highlight our driver so it reads at a glance.
+    const podium = this._parsePodium(next.lastPlay).slice(0, 3);
+    const myLast = this._driverLastName(driver.name);
+    const podiumHtml = podium.length ? `
+      <div class="sp-f1-podium">
+        ${podium.map((p, i) => {
+          const medalCls = ["gold", "silver", "bronze"][i] || "";
+          const me = myLast && p.name.toLowerCase().includes(myLast);
+          return `<span class="sp-f1-p${me ? " me" : ""}"><span class="sp-f1-medal sp-f1-${medalCls}">${i + 1}</span>${this._esc(p.name)}</span>`;
+        }).join("")}
+      </div>` : "";
+
+    const pills = [];
+    if (next.laps) pills.push(`${next.laps} laps`);
+    if (next.network) pills.push(next.network);
+
+    const teamLogoHtml = card.logo
+      ? `<img src="${this._esc(card.logo)}" alt="">`
+      : this._mercedesFallbackSvg();   // for Mercedes specifically — stays visually correct even without a URL
+
     return `
       <div class="sp-f1-row">
-        <div class="sp-f1-driver">
-          <div class="sp-f1-flag">${this._logoImg(driver)}</div>
-          <div class="sp-f1-ident">
-            <div class="sp-f1-name">${this._esc(driver.name || "Driver")}</div>
-            <div class="sp-f1-team">${this._esc(constructor)} · Race</div>
+        <div class="sp-f1-team-logo">${teamLogoHtml}</div>
+        <div class="sp-f1-ident">
+          <div class="sp-f1-name">
+            <span class="sp-f1-flag">${this._logoImg(driver)}</span>
+            <span>${this._esc(driver.name || "Driver")}</span>
           </div>
+          <div class="sp-f1-team">${this._esc(constructor)} · Race</div>
         </div>
         <div class="sp-card-hero sp-card-hero-f1">${hero}</div>
       </div>
       ${grandPrix ? `<div class="sp-f1-gp">${this._esc(grandPrix)}${city ? ` <span class="sp-f1-city">· ${this._esc(city)}</span>` : ""}</div>` : ""}
-      <div class="sp-card-foot">${this._esc(footerParts.join(" · "))}</div>`;
+      ${podiumHtml}
+      <div class="sp-card-foot">
+        ${circuit ? `<span class="sp-foot-text">${this._esc(circuit)}</span>` : ""}
+        ${pills.map((p) => `<span class="sp-foot-pill">${this._esc(p)}</span>`).join("")}
+      </div>`;
+  },
+
+  _parsePodium(lastPlay) {
+    if (!lastPlay) return [];
+    return [...String(lastPlay).matchAll(/(\d+)\.\s*([^,]+?)(?=\s*,|\s*$)/g)]
+      .map((m) => ({ pos: Number(m[1]), name: m[2].replace(/\s+/g, " ").trim() }))
+      .filter((x) => x.name);
+  },
+
+  _driverLastName(name) {
+    if (!name) return "";
+    return String(name).trim().split(/\s+/).pop().toLowerCase();
+  },
+
+  _cityFromLocation(venueOrLocation) {
+    // Team Tracker joins venue · location with " · " — if present, the second half is "Abu Dhabi, United Arab Emirates"
+    const parts = String(venueOrLocation).split("·").map((x) => x.trim());
+    const loc = parts.length > 1 ? parts[1] : "";
+    return loc.split(",")[0].trim();
+  },
+
+  _circuitFromVenue(venueOrLocation) {
+    const parts = String(venueOrLocation).split("·").map((x) => x.trim());
+    return parts[0] || "";
+  },
+
+  // Minimal Mercedes AMG F1 three-pointed-star fallback — used when the card has no logo URL set.
+  // User can override by setting logo:"https://..." on the F1 card in opensky.json.
+  _mercedesFallbackSvg() {
+    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="30" fill="none" stroke="#00d2be" stroke-width="3"/>
+      <path d="M32 10 L34 30 L52 20 L36 32 L52 44 L34 34 L32 54 L30 34 L12 44 L28 32 L12 20 L30 30 Z" fill="#00d2be"/>
+    </svg>`;
   },
 
   // Player profile card (e.g. Gio on Fredonia). Shows photo, bio header, last game, season + career stats.
