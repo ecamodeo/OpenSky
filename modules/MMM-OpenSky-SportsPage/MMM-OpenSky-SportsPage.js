@@ -18,6 +18,7 @@ Module.register("MMM-OpenSky-SportsPage", {
   },
 
   _key(c) {
+    if (c.entity && String(c.entity).startsWith("sensor.")) return `tt:${c.entity}`;
     if (c.source === "haCalendar") return `ha:${c.entity}`;
     return `espn:${c.league}:${String(c.team || "").toUpperCase()}`;
   },
