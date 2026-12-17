@@ -9,7 +9,7 @@
   height: 180px;
   display: grid;
   grid-template-columns: repeat(var(--sports-n, 6), minmax(0, 1fr));
-  gap: 18px;
+  gap: 14px;
   font-family: inherit;
   color: #1f2937;
   z-index: 1;
@@ -21,9 +21,9 @@
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  column-gap: 14px;
-  padding: 14px 18px 14px 22px;
-  border-radius: 22px;
+  column-gap: 10px;
+  padding: 12px 14px 12px 18px;
+  border-radius: 20px;
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(31, 41, 55, .07);
   min-width: 0;
@@ -43,11 +43,11 @@
 }
 
 .sports-logo {
-  width: 86px; height: 86px;
+  width: 66px; height: 66px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 16px;
+  border-radius: 14px;
   background: transparent;
   flex-shrink: 0;
   overflow: hidden;
@@ -57,7 +57,7 @@
   background: #1f2937;
   color: #fff;
   font-weight: 900;
-  font-size: 30px;
+  font-size: 22px;
   letter-spacing: 1px;
   border-radius: 50%;   /* opponents without a logo look like generic 2-initial avatars (not rounded squares) */
 }
@@ -71,31 +71,31 @@
   line-height: 1;
 }
 .sports-label {
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 800;
   color: #9ca3af;
-  letter-spacing: 2px;
+  letter-spacing: 1.5px;
   text-transform: uppercase;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
 }
 .sports-hero {
-  font-size: 36px;
+  font-size: 24px;
   font-weight: 900;
   color: #1f2937;
   letter-spacing: -0.5px;
   line-height: 1;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
 }
 .sports-ctx {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   color: #6b7280;
   max-width: 100%;
@@ -124,7 +124,7 @@
 }
 .sports-live-score { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
 .sports-live-score .us { color: var(--team-color, #1f2937); }
-.sports-live-score .sep { font-size: 24px; color: #9ca3af; font-weight: 800; }
+.sports-live-score .sep { font-size: 18px; color: #9ca3af; font-weight: 800; }
 
 /* Off-season / empty */
 .sports-empty {
