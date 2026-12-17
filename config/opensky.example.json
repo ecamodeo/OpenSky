@@ -124,11 +124,12 @@
   },
 
   "sports": {
-    "_readme": "A row of team cards at the bottom of the Home page. Two kinds of card: an ESPN team (league + team code — same list the Header's sports pill uses, ex. nfl/nba/mlb/nhl/epl/afl…) or a Home Assistant calendar entity (an iCal feed HA subscribes to — for college teams and anything else ESPN doesn't carry). alwaysShow keeps the card visible even when no game falls in the window. opponentLogoFeed (haCalendar only): a Sidearm Sports calendar RSS whose <s:opponent>/<s:opponentlogo> pairs are used to fill in the opposing-team logo (an HA calendar has no logos). opponentLogos: a manual name→URL map for opponents the feed doesn't have, or to override one. Wins over the feed. Add an entry per spelling (e.g. a typo variant) to catch both.",
+    "_readme": "Team cards (Home row + full Sports page). Three kinds of card: (1) a Team Tracker (HACS) sensor — entity: \"sensor.<team>_tracker\". Pair with calendar: \"calendar.<team>\" to fill the Sports page's Coming Up rail with future games. (2) An iCal / HA calendar — source: \"haCalendar\", entity: \"calendar.<name>\" (college teams, anything Team Tracker doesn't cover). opponentLogoFeed (a Sidearm Sports calendar RSS) fills in missing opponent logos; opponentLogos is a manual name→URL override map. (3) An ESPN team — league + team code (nfl/nba/mlb/nhl/epl/afl…). alwaysShow keeps the card visible even when no game falls in the window.",
     "refreshMinutes": 5,
     "hideAfterDays": 30,
     "cards": [
-      { "league": "nfl", "team": "BUF", "name": "Bills", "color": "#00338d" },
+      { "entity": "sensor.bills_tracker", "calendar": "calendar.bills", "color": "#00338d" },
+      { "entity": "sensor.sabres_tracker", "calendar": "calendar.sabres", "color": "#002654" },
       { "source": "haCalendar", "entity": "calendar.baseball_fredoniabluedevils_com", "team": "FRE", "name": "Fredonia", "logo": "", "color": "#002855", "alwaysShow": true,
         "opponentLogoFeed": "https://fredoniabluedevils.com/calendar.ashx/calendar.rss?sport_id=1" }
     ]

@@ -27,6 +27,7 @@ Module.register("MMM-OpenSky-Sports", {
   },
 
   _cardKey(c) {
+    if (c.entity && String(c.entity).startsWith("sensor.")) return `tt:${c.entity}`;
     if (c.source === "haCalendar") return `ha:${c.entity}`;
     return `espn:${c.league}:${String(c.team || "").toUpperCase()}`;
   },
@@ -34,7 +35,11 @@ Module.register("MMM-OpenSky-Sports", {
   _pollCard(card, i) {
     const key = this._cardKey(card);
     clearTimeout(this._timers.get(key));
-    if (card.source === "haCalendar" && card.entity) {
+    if (card.entity && String(card.entity).startsWith("sensor.")) {
+      this.sendSocketNotification("SPORTS_FETCH", {
+        key, entity: card.entity, daysAhead: this.config.hideAfterDays
+      });
+    } else if (card.source === "haCalendar" && card.entity) {
       this.sendSocketNotification("SPORTS_FETCH", {
         key, source: "haCalendar", entity: card.entity,
         team: String(card.team || "").toUpperCase(), name: card.name || "", logo: card.logo || "",

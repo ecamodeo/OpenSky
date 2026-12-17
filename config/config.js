@@ -144,7 +144,7 @@ const PAGES = {
     const sportsCards = Array.isArray(s.sports && s.sports.cards)
       ? s.sports.cards.filter((c) => c && (c.team || c.entity || c.alwaysShow)).map((c) => ({
           league: c.league || null, team: c.team || null, name: c.name || null,
-          source: c.source || null, entity: c.entity || null,
+          source: c.source || null, entity: c.entity || null, calendar: c.calendar || null,
           color: c.color || null, logo: c.logo || null, alwaysShow: !!c.alwaysShow,
           opponentLogoFeed: c.opponentLogoFeed || null,   // Sidearm RSS, used by haCalendar cards to fill in opponent logos
           opponentLogos: (c.opponentLogos && typeof c.opponentLogos === "object") ? c.opponentLogos : null   // per-card override map, wins over the feed
@@ -218,7 +218,7 @@ const PAGES = {
     const cards = Array.isArray(s.sports && s.sports.cards)
       ? s.sports.cards.filter((c) => c && (c.team || c.entity || c.alwaysShow)).map((c) => ({
           league: c.league || null, team: c.team || null, name: c.name || null,
-          source: c.source || null, entity: c.entity || null,
+          source: c.source || null, entity: c.entity || null, calendar: c.calendar || null,
           color: c.color || null, logo: c.logo || null, alwaysShow: !!c.alwaysShow,
           opponentLogoFeed: c.opponentLogoFeed || null,
           opponentLogos: (c.opponentLogos && typeof c.opponentLogos === "object") ? c.opponentLogos : null

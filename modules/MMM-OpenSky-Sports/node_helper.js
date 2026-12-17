@@ -1,7 +1,10 @@
 /* MMM-OpenSky-Sports node helper
- *   SPORTS_FETCH { key, source, ... } → SPORTS_RESULT { key, game | null, error? }
+ *   SPORTS_FETCH { key, ... } → SPORTS_RESULT { key, game | null, error? }
  *
- * Thin wrapper around lib/sports.js (the shared data layer with MMM-OpenSky-SportsPage).
+ * Dispatches to one of three data paths in lib/sports.js:
+ *   - entity "sensor.*"  → Team Tracker (HACS) sensor
+ *   - source "haCalendar"→ Home Assistant calendar entity (Fredonia, iCal custom)
+ *   - league + team      → ESPN scoreboard directly
  */
 const path = require("path");
 const NodeHelper = require("node_helper");
@@ -14,7 +17,10 @@ module.exports = NodeHelper.create({
     try {
       const daysAhead = Math.max(1, Math.min(400, Number(p.daysAhead) || 30));
       let next = null;
-      if (p.source === "haCalendar") {
+      if (p.entity && String(p.entity).startsWith("sensor.")) {
+        const res = await sports.fetchTeamTrackerSensor(p.entity, { secret });
+        next = res.next;
+      } else if (p.source === "haCalendar") {
         if (!p.entity) throw new Error("haCalendar card has no entity");
         const card = { team: p.team, name: p.name, logo: p.logo, opponentAbbr: p.opponentAbbr, opponentLogoFeed: p.opponentLogoFeed, opponentLogos: p.opponentLogos };
         const res = await sports.fetchHaSchedule(p.entity, card, daysAhead, 0, { secret });
