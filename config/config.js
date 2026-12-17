@@ -141,11 +141,11 @@ const PAGES = {
     }
   ],
   home: () => {
+    // Home row shows only game cards — player profile cards live exclusively on the full Sports page.
     const sportsCards = Array.isArray(s.sports && s.sports.cards)
-      ? s.sports.cards.filter((c) => c && (c.team || c.entity || c.url || c.alwaysShow)).map((c) => ({
+      ? s.sports.cards.filter((c) => c && c.source !== "sidearmPlayer" && (c.team || c.entity || c.alwaysShow)).map((c) => ({
           league: c.league || null, team: c.team || null, name: c.name || null,
           source: c.source || null, entity: c.entity || null, calendar: c.calendar || null,
-          url: c.url || null, sport: c.sport || null,
           color: c.color || null, logo: c.logo || null, alwaysShow: !!c.alwaysShow,
           opponentLogoFeed: c.opponentLogoFeed || null,   // Sidearm RSS (fallback) — mostly empty for non-conference opponents
           opponentLogoSchedule: c.opponentLogoSchedule || null,   // Sidearm schedule PAGE (preferred) — covers almost all opponents
