@@ -279,10 +279,24 @@ const units = locale.units === "metric" ? "metric" : "imperial";
 const header = s.header || {};
 
 
+// Reminders (trash night, move cars, …): simple list of { id, days, fromHour, untilHour, title, subtitle, icon }
+const reminderItems = (s.reminders && Array.isArray(s.reminders.items) ? s.reminders.items : [])
+  .filter((r) => r && r.title && Array.isArray(r.days) && r.days.length)
+  .map((r) => ({
+    id: String(r.id || r.title).slice(0, 40),
+    days: r.days.map((d) => String(d).toLowerCase().slice(0, 3)).filter((d) => ["sun","mon","tue","wed","thu","fri","sat"].includes(d)),
+    fromHour: Number.isFinite(Number(r.fromHour)) ? Number(r.fromHour) : 17,
+    untilHour: Number.isFinite(Number(r.untilHour)) ? Number(r.untilHour) : 24,
+    title: String(r.title).slice(0, 120),
+    subtitle: r.subtitle ? String(r.subtitle).slice(0, 160) : "",
+    icon: ["trash","car","bell"].includes(r.icon) ? r.icon : "bell"
+  }));
+
 // Modules shown on every page
 const fixed = [
   { module: "MMM-OpenSky-Settings", config: {} },
   { module: "MMM-OpenSky-Setup", config: {} },
+  ...(reminderItems.length ? [{ module: "MMM-OpenSky-Reminders", config: { items: reminderItems } }] : []),
   ...(s.keyboard && s.keyboard.enabled === false ? [] : [{ module: "MMM-OpenSky-Keyboard", config: { layout: (s.keyboard && s.keyboard.layout) || "en" } }]),
   ...(familyLists.length ? [{ module: "MMM-OpenSky-Lists", config: { lists: familyLists, refreshMinutes: listSettings.refreshMinutes || 2 } }] : []),
   ...(calendarSources.length ? [{ module: "MMM-OpenSky-EventEditor", config: { editable: editableCalendars, servicePort } }] : []),

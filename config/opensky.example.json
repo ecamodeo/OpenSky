@@ -68,6 +68,16 @@
     "preset": ""
   },
 
+  "reminders": {
+    "_readme": "Top-of-screen banners for recurring chores. Shows on every page between fromHour and untilHour on any listed day; a \"Done\" button dismisses for the day. days: mon/tue/wed/thu/fri/sat/sun. Hours are 0–24 in 24-hour local time. icon: trash | car | bell.",
+    "items": [
+      { "id": "trash", "days": ["thu"], "fromHour": 17, "untilHour": 24,
+        "title": "Take out trash and recycling tonight", "subtitle": "Pickup is tomorrow morning", "icon": "trash" },
+      { "id": "cars",  "days": ["mon", "thu"], "fromHour": 17, "untilHour": 18,
+        "title": "Move cars by 6 PM", "subtitle": "Street cleaning", "icon": "car" }
+    ]
+  },
+
   "presence": {
     "_readme": "Who-is-where strip above the calendar on the Home page. Each member gets an avatar (HA person entity's picture, falls back to their initial) with a color ring that matches the calendar color for a member of the same name (calendar.colors.calendars[name]). entity should be a person.* or device_tracker.* that resolves to a zone name; Life360's device_tracker.life360_* exposes 'moving'/'speed' attributes that we surface as 'Driving'.",
     "refreshSeconds": 30,
