@@ -29,8 +29,20 @@ module.exports = NodeHelper.create({
       if (c.entity && String(c.entity).startsWith("sensor.")) {
         const sensor = await sports.fetchTeamTrackerSensor(c.entity, { secret });
         next = sensor.next;
-        if (c.calendar) {
-          const meta = sensor.meta || {};
+        const meta = sensor.meta || {};
+        // Upcoming schedule: prefer ESPN (comes with opponent logos). Fall back to the paired HA calendar
+        // for leagues ESPN doesn't cover (or when ESPN fails). This fixes the "Coming Up" rail showing
+        // bare "MTL" abbreviations instead of team crests.
+        const leaguePath = sports.LEAGUES[String(meta.league_path || "").toLowerCase()];
+        if (leaguePath && /^[A-Z0-9]{2,5}$/.test(String(meta.team_abbr || ""))) {
+          try {
+            const espn = await sports.fetchEspnSchedule(leaguePath, meta.team_abbr, daysAhead, upcomingCount + 2);
+            upcoming = espn.upcoming
+              .filter((g) => !next || Math.abs(g.start - next.start) > 60000)
+              .slice(0, upcomingCount);
+          } catch (e) { /* fall through to calendar */ }
+        }
+        if (!upcoming.length && c.calendar) {
           const calCard = {
             team: meta.team_abbr || c.team || "",
             name: meta.team_long_name || meta.team_name || c.name || ""
@@ -40,7 +52,7 @@ module.exports = NodeHelper.create({
             upcoming = cal.upcoming
               .filter((g) => !next || Math.abs(g.start - next.start) > 60000)
               .slice(0, upcomingCount);
-          } catch (e) { /* calendar is optional; keep whatever sensor gave us */ }
+          } catch (e) { /* non-fatal */ }
         }
       } else if (c.source === "haCalendar" && c.entity) {
         const card = { team: c.team, name: c.name, logo: c.logo, opponentAbbr: c.opponentAbbr, opponentLogoFeed: c.opponentLogoFeed, opponentLogoSchedule: c.opponentLogoSchedule, opponentLogos: c.opponentLogos };
