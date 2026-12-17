@@ -168,13 +168,14 @@ module.exports = NodeHelper.create({
       return s;
     };
     return Promise.all(members.map(async (m) => {
-      // Primary state (person.* preferred — resolves to zone names and carries entity_picture). If a
-      // Life360 device_tracker is configured too, we look at its `moving`/`speed` to light up "Driving"
-      // while the primary says not_home.
-      const [primary, secondary] = await Promise.all([stateOf(m.entity), stateOf(m.life360Entity)]);
+      // Fetch person first; it carries `source` (or `device_trackers`) pointing at the underlying
+      // device_tracker where rich attrs (battery_level, at_loc_since, in_zones) actually live.
+      const primary = await stateOf(m.entity);
       if (!primary) return { name: m.name, entity: m.entity, state: null, label: "Unreachable", since: null, battery: null, batteryLow: false, hasPhoto: false };
-      const state = String(primary.state || "unknown");
       const attrs = primary.attributes || {};
+      const trackerId = m.life360Entity || attrs.source || (Array.isArray(attrs.device_trackers) && attrs.device_trackers[0]) || null;
+      const secondary = await stateOf(trackerId);
+      const state = String(primary.state || "unknown");
       const sec = secondary && secondary.attributes || {};
       const moving = !!(sec.moving === true || sec.driving === true || Number(sec.speed) > 1 || attrs.moving === true || attrs.driving === true || Number(attrs.speed) > 1);
       // Life360 device_tracker exposes in_zones (["zone.blackbird"]) and at_loc_since (ISO of arrival).
