@@ -180,12 +180,16 @@ module.exports = NodeHelper.create({
       const moving = !!(sec.moving === true || sec.driving === true || Number(sec.speed) > 1 || attrs.moving === true || attrs.driving === true || Number(attrs.speed) > 1);
       // Life360 device_tracker exposes in_zones (["zone.blackbird"]) and at_loc_since (ISO of arrival).
       // These are more accurate than person.state + last_changed, which resets whenever any attr updates.
+      // When in_zones is empty but Life360 recognizes a saved place ("Gio's Apt (Family)"), use that —
+      // strip the trailing " (Circle)" annotation which is Life360's share-circle label, not the place.
       const inZones = Array.isArray(sec.in_zones) ? sec.in_zones : (Array.isArray(attrs.in_zones) ? attrs.in_zones : []);
-      const zoneFromLife360 = inZones.length ? prettyZone(String(inZones[0]).replace(/^zone\./, "")) : null;
-      const zone = zoneFromLife360 || prettyZone(state);
+      const zoneFromZones = inZones.length ? prettyZone(String(inZones[0]).replace(/^zone\./, "")) : null;
+      const placeRaw = sec.place || attrs.place || null;
+      const placeClean = placeRaw ? String(placeRaw).replace(/\s*\([^)]*\)\s*$/, "").trim() || null : null;
+      const zone = zoneFromZones || placeClean || prettyZone(state);
       let label;
       if (state === "home") label = "Home";
-      else if (state === "not_home") label = moving ? "Driving" : "Away";
+      else if (state === "not_home") label = moving ? "Driving" : (placeClean || "Away");
       else label = moving ? "Driving" : zone;
       const batteryRaw = attrs.battery_level != null ? attrs.battery_level : sec.battery_level;
       const battery = batteryRaw == null ? null : Math.round(Number(batteryRaw));
