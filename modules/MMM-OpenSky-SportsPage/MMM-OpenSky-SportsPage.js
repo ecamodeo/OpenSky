@@ -84,9 +84,13 @@ Module.register("MMM-OpenSky-SportsPage", {
     const league = (next && next.league) || this._leagueLabel(card);
     const title = (next && next.us && next.us.name) || (next && next.teamName) || card.name || card.team || "Team";
 
+    const leagueLogo = next && next.leagueLogo;
     const head = `
       <div class="sp-card-top">
-        <span class="sp-card-title">${this._esc(title)}${league ? ` <span class="sp-card-league">· ${this._esc(league)}</span>` : ""}</span>
+        <div class="sp-card-title-wrap">
+          ${leagueLogo ? `<img class="sp-card-league-logo" src="${this._esc(leagueLogo)}" alt="">` : ""}
+          <span class="sp-card-title">${this._esc(title)}${league ? ` <span class="sp-card-league">· ${this._esc(league)}</span>` : ""}</span>
+        </div>
         ${next ? `<span class="sp-card-when">${this._esc(this._whenPill(next))}</span>` : ""}
       </div>`;
 
@@ -101,19 +105,20 @@ Module.register("MMM-OpenSky-SportsPage", {
     }
 
     const t1 = next.us, t2 = next.them;
+    const tz = this._extractTz(next.clock);
     const hero = next.state === "in"
       ? `<div class="sp-card-score">${this._esc(t1.score || "0")} – ${this._esc(t2.score || "0")}<div class="sp-card-live">${this._esc(next.detail || "LIVE")}</div></div>`
       : next.state === "post"
       ? `<div class="sp-card-score">${this._esc(t1.score || "0")} – ${this._esc(t2.score || "0")}<div class="sp-card-final">${t1.winner ? "W" : t2.winner ? "L" : "F"}</div></div>`
-      : `<div class="sp-card-time">${this._esc(this._fmtTime(next.start))}<div class="sp-card-day">${this._esc(this._fmtDayLong(next.start))}</div></div>`;
+      : `<div class="sp-card-time">${this._esc(this._fmtTime(next.start))}<div class="sp-card-day">${this._esc(this._fmtDayLong(next.start))}</div>${tz ? `<div class="sp-card-tz">${this._esc(tz)}</div>` : ""}</div>`;
 
+    // Footer: venue text on the left, each of network / odds / over-under as its own pill on the right.
     const home = next.home;
-    const footerParts = [
-      home ? "Home" : "Away",
-      next.venue || "",
-      next.network || "",
-      next.odds || ""   // "BUF -3" style
-    ].filter(Boolean);
+    const venueText = [home ? "Home" : "Away", next.venue || ""].filter(Boolean).join(" · ");
+    const pills = [];
+    if (next.network) pills.push({ text: next.network });
+    if (next.odds)      pills.push({ text: next.odds, kind: "odds" });
+    if (next.overunder) pills.push({ text: next.overunder });
 
     el.innerHTML = head + `
       <div class="sp-card-matchup">
@@ -129,8 +134,18 @@ Module.register("MMM-OpenSky-SportsPage", {
           ${t2.record ? `<div class="sp-team-rec">${this._esc(t2.record)}</div>` : ""}
         </div>
       </div>
-      <div class="sp-card-foot">${this._esc(footerParts.join(" · "))}</div>`;
+      <div class="sp-card-foot">
+        ${venueText ? `<span class="sp-foot-text">${this._esc(venueText)}</span>` : ""}
+        ${pills.map((p) => `<span class="sp-foot-pill${p.kind ? ` sp-foot-pill-${p.kind}` : ""}">${this._esc(p.text)}</span>`).join("")}
+      </div>`;
     return el;
+  },
+
+  // Pull the timezone off the end of Team Tracker's clock string ("12/18 - 7:30 PM EST" → "EST").
+  // Live-game clocks ("11:42", "Q3 · 13:08") don't carry it; returns "" so the TZ row is skipped.
+  _extractTz(clock) {
+    const m = String(clock || "").match(/\b([A-Z]{2,5})$/);
+    return m ? m[1] : "";
   },
 
   // F1 (single driver). Hero shows finishing position post-race, race-time countdown pre-race.

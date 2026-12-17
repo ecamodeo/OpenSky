@@ -40,10 +40,10 @@
 /* ===== Card grid ===== */
 .sp-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(560px, 1fr));
   grid-auto-rows: min-content;
   align-content: start;
-  gap: 18px;
+  gap: 20px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 2px;
@@ -55,27 +55,29 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 18px 22px 16px;
-  border-radius: 22px;
+  padding: 20px 26px 20px;
+  border-radius: 24px;
   background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 28px rgba(31, 41, 55, .08);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .04), 0 14px 36px rgba(31, 41, 55, .10);
   --sp-team: #6b7280;
   overflow: hidden;
 }
 .sp-card::before {
   content: "";
   position: absolute; left: 0; right: 0; top: 0;
-  height: 5px;
+  height: 6px;
   background: var(--sp-team);
 }
 .sp-card-top {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin-bottom: 14px;
-  padding-top: 6px;
+  margin-bottom: 18px;
+  padding-top: 8px;
 }
+.sp-card-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sp-card-league-logo { width: 26px; height: 26px; object-fit: contain; flex: 0 0 auto; }
 .sp-card-title {
-  font-size: 17px;
-  font-weight: 800;
+  font-size: 19px;
+  font-weight: 900;
   color: #1f2937;
   letter-spacing: .2px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -83,16 +85,17 @@
 .sp-card-league {
   font-weight: 700;
   color: #9ca3af;
-  letter-spacing: .5px;
+  letter-spacing: .6px;
   text-transform: uppercase;
   font-size: 13px;
+  margin-left: 2px;
 }
 .sp-card-when {
-  padding: 4px 12px;
+  padding: 5px 14px;
   border-radius: 999px;
   background: #f3f4f6;
   color: #4b5563;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: .6px;
   white-space: nowrap;
@@ -103,35 +106,53 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 16px;
-  padding: 6px 0 4px;
+  gap: 22px;
+  padding: 8px 0 4px;
 }
-.sp-team { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.sp-team { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 .sp-team-logo {
-  width: 84px; height: 84px;
+  width: 110px; height: 110px;
   display: grid; place-items: center;
 }
 .sp-team-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.sp-team-abbr { font-size: 26px; font-weight: 900; color: #6b7280; }
-.sp-team-name { font-size: 16px; font-weight: 800; color: #1f2937; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sp-team-rec { font-size: 12px; font-weight: 700; color: #9ca3af; }
+.sp-team-abbr { font-size: 32px; font-weight: 900; color: #6b7280; }
+.sp-team-name { font-size: 20px; font-weight: 900; color: #1f2937; text-align: center; max-width: 100%; letter-spacing: -.3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-team-rec { font-size: 12px; font-weight: 800; color: #9ca3af; margin-top: 2px; }
 
-.sp-card-hero { text-align: center; min-width: 140px; }
-.sp-card-time { font-size: 40px; font-weight: 900; color: #1f2937; letter-spacing: -.5px; line-height: 1; }
-.sp-card-day { font-size: 13px; font-weight: 800; color: #9ca3af; letter-spacing: 1.5px; margin-top: 4px; }
-.sp-card-score { font-size: 40px; font-weight: 900; color: #1f2937; letter-spacing: -.5px; line-height: 1; }
-.sp-card-live { font-size: 12px; font-weight: 800; color: #c2410c; letter-spacing: 1px; margin-top: 4px; }
-.sp-card-final { font-size: 12px; font-weight: 800; color: #6b7280; letter-spacing: 1px; margin-top: 4px; }
+.sp-card-hero { text-align: center; min-width: 170px; }
+.sp-card-time { font-size: 52px; font-weight: 900; color: #1f2937; letter-spacing: -1px; line-height: 1; }
+.sp-card-day { font-size: 14px; font-weight: 800; color: #9ca3af; letter-spacing: 1.8px; margin-top: 6px; }
+.sp-card-tz { font-size: 11px; font-weight: 700; color: #9ca3af; letter-spacing: 1px; margin-top: 2px; }
+.sp-card-score { font-size: 52px; font-weight: 900; color: #1f2937; letter-spacing: -1px; line-height: 1; }
+.sp-card-live { font-size: 13px; font-weight: 800; color: #c2410c; letter-spacing: 1px; margin-top: 6px; }
+.sp-card-final { font-size: 13px; font-weight: 800; color: #6b7280; letter-spacing: 1px; margin-top: 6px; }
 
 .sp-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
   font-size: 13px;
   font-weight: 700;
   color: #6b7280;
-  text-align: center;
-  margin-top: 14px;
-  padding-top: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
   border-top: 1px solid #f3f4f6;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sp-foot-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-foot-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f7f8fa;
+  color: #4b5563;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .3px;
+}
+.sp-foot-pill-odds {
+  background: #fef3c7;
+  color: #92400e;
 }
 
 /* ===== F1 single-driver layout ===== */
