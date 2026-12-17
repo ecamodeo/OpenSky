@@ -18,6 +18,7 @@ Module.register("MMM-OpenSky-SportsPage", {
   },
 
   _key(c) {
+    if (c.source === "sidearmPlayer" && c.url) return `sap:${c.url}`;
     if (c.entity && String(c.entity).startsWith("sensor.")) return `tt:${c.entity}`;
     if (c.source === "haCalendar") return `ha:${c.entity}`;
     return `espn:${c.league}:${String(c.team || "").toUpperCase()}`;
@@ -38,7 +39,7 @@ Module.register("MMM-OpenSky-SportsPage", {
   socketNotificationReceived(n, p) {
     if (n !== "SPORTSPAGE_RESULT" || !p || !p.key) return;
     const card = (this.config.cards || []).find((c) => this._key(c) === p.key);
-    this.state.set(p.key, { card, next: p.next || null, upcoming: p.upcoming || [], error: p.error || null, at: Date.now() });
+    this.state.set(p.key, { card, next: p.next || null, upcoming: p.upcoming || [], player: p.player || null, error: p.error || null, at: Date.now() });
     this.updateDom(0);
   },
 
@@ -72,6 +73,12 @@ Module.register("MMM-OpenSky-SportsPage", {
     el.className = "sp-card";
     const color = this._safeColor(card.color);
     if (color) el.style.setProperty("--sp-team", color);
+
+    // Sidearm player profile card gets its own render path
+    if (card.source === "sidearmPlayer") {
+      el.innerHTML = this._renderPlayerCard(card, st);
+      return el;
+    }
 
     const next = st && st.next;
     const league = (next && next.league) || this._leagueLabel(card);
@@ -155,6 +162,97 @@ Module.register("MMM-OpenSky-SportsPage", {
       <div class="sp-card-foot">${this._esc(footerParts.join(" · "))}</div>`;
   },
 
+  // Player profile card (e.g. Gio on Fredonia). Shows photo, bio header, last game, season + career stats.
+  _renderPlayerCard(card, st) {
+    const team = card.name || card.team || "";
+    const teamSub = `${team}${card.sport ? " " + card.sport : ""}`.trim().toUpperCase();
+    if (!st) return `<div class="sp-card-top"><span class="sp-card-title">${this._esc(team || "Player")}</span></div><div class="sp-card-empty">Loading…</div>`;
+    if (st.error && !st.player) return `<div class="sp-card-top"><span class="sp-card-title">${this._esc(team || "Player")}</span></div><div class="sp-card-empty">${this._esc(st.error)}</div>`;
+    if (!st.player || !st.player.player) return `<div class="sp-card-top"><span class="sp-card-title">${this._esc(team || "Player")}</span></div><div class="sp-card-empty">No data</div>`;
+
+    const p = st.player.player;
+    const season = st.player.season;
+    const career = st.player.career;
+    const lastGame = st.player.lastGame;
+
+    const fullName = [p.firstName, p.lastName].filter(Boolean).join(" ");
+    const subBits = [p.playerClass, p.position].filter(Boolean).join(" · ");
+    // Pick a few key stats to show as big pills; fall back to whatever's available.
+    const seasonPills = season ? this._pickStats(season, ["AVG", "OBP", "R", "BB", "SB"]) : [];
+    const careerLine = career ? this._careerSummary(career) : "";
+    const lastLabel = lastGame ? `@ ${this._esc(this._cleanOpp(lastGame.opponent))} ${this._esc(this._fmtShortDate(lastGame.date))}` : "";
+    const lastPillText = lastGame && lastGame.result ? `${lastGame.result} ${this._esc(this._lastRecord(lastGame))}` : "";
+    const lastLine = lastGame ? this._lastHitLine(lastGame, season) : "";
+
+    return `
+      <div class="sp-player-top">
+        <div class="sp-player-photo">${p.photo ? `<img src="${this._esc(p.photo)}" alt="">` : ""}</div>
+        <div class="sp-player-ident">
+          <div class="sp-player-sub">${this._esc(teamSub)}${p.jersey ? ` · #${this._esc(p.jersey)}` : ""}</div>
+          <div class="sp-player-name">${this._esc(fullName)}</div>
+          ${subBits ? `<div class="sp-player-meta">${this._esc(subBits)}</div>` : ""}
+        </div>
+      </div>
+      ${lastGame ? `
+      <div class="sp-player-last">
+        <div class="sp-player-last-head"><span class="sp-player-last-lbl">LAST GAME</span>${lastPillText ? ` <span class="sp-player-last-rec">${lastPillText}</span>` : ""}</div>
+        <div class="sp-player-last-opp">${lastLabel}</div>
+        ${lastLine ? `<div class="sp-player-last-line">${this._esc(lastLine)}</div>` : ""}
+      </div>` : ""}
+      ${season && seasonPills.length ? `
+      <div class="sp-player-season">
+        <div class="sp-player-season-head">${season.year} SEASON · ${season.gp} GP</div>
+        <div class="sp-player-stats">
+          ${seasonPills.map((s) => `<div class="sp-player-stat"><div class="sp-player-stat-v">${this._esc(s.value)}</div><div class="sp-player-stat-l">${this._esc(s.label)}</div></div>`).join("")}
+        </div>
+      </div>` : ""}
+      ${careerLine ? `<div class="sp-player-career">Career ${this._esc(careerLine)}</div>` : ""}
+    `;
+  },
+
+  _pickStats(season, wantHeaders) {
+    const out = [];
+    wantHeaders.forEach((h) => {
+      const i = season.headers.findIndex((x) => x === h);
+      if (i >= 0 && season.stats[i] !== "") out.push({ label: h, value: season.stats[i] });
+    });
+    return out;
+  },
+
+  _careerSummary(career) {
+    const idx = (name) => career.headers.findIndex((x) => x === name);
+    const pick = (name) => (idx(name) >= 0 ? career.stats[idx(name)] : "");
+    const avg = pick("AVG");
+    const parts = [];
+    if (avg) parts.push(`${avg} AVG`);
+    parts.push(`${career.gp} GP`);
+    if (pick("H")) parts.push(`${pick("H")} H`);
+    if (pick("RBI")) parts.push(`${pick("RBI")} RBI`);
+    return parts.join(" · ");
+  },
+
+  _cleanOpp(s) { return String(s || "").replace(/\s+/g, " ").replace(/^at\s+/, "").trim(); },
+
+  _fmtShortDate(s) {
+    const m = String(s || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return s;
+    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    return `${months[Number(m[1]) - 1] || m[1]} ${Number(m[2])}`;
+  },
+
+  _lastRecord(lastGame) { return ""; },   // placeholder — team record isn't in the per-game row
+
+  _lastHitLine(lastGame, season) {
+    if (!season) return "";
+    const cells = String(lastGame.line || "").split(" · ");
+    // headers skip Date/Opponent/W/L; cells start at GS
+    const idx = (name) => season.headers.findIndex((x) => x === name) - 3;
+    const ab = Number(cells[idx("AB")]);
+    const h = Number(cells[idx("H")]);
+    if (Number.isFinite(ab) && Number.isFinite(h) && ab > 0) return `${h}-for-${ab}`;
+    return "";
+  },
+
   // "Etihad Airways Abu Dhabi GP" → "Abu Dhabi GP". Strips the sponsor prefix.
   _shortenGpName(full) {
     if (!full) return "";
@@ -177,6 +275,7 @@ Module.register("MMM-OpenSky-SportsPage", {
     const all = [];
     for (const [key, st] of this.state) {
       const card = st.card;
+      if (!card || card.source === "sidearmPlayer") continue;   // player profile cards don't list games
       const entries = st.upcoming.slice();
       if (st.next && !entries.find((g) => g.start === st.next.start)) entries.unshift(st.next);
       entries.forEach((g) => {

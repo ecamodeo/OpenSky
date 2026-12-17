@@ -20,6 +20,12 @@ module.exports = NodeHelper.create({
       const upcomingCount = Math.max(0, Math.min(20, Number(p.upcomingCount) || 6));
       const c = p.card;
       let next = null, upcoming = [];
+      // Sidearm player profile (Gio's card): scrape bio + stats from a roster page.
+      if (c.source === "sidearmPlayer" && c.url) {
+        const profile = await sports.fetchSidearmPlayer(c.url);
+        this.sendSocketNotification("SPORTSPAGE_RESULT", { key: p.key, player: profile, next: null, upcoming: [] });
+        return;
+      }
       if (c.entity && String(c.entity).startsWith("sensor.")) {
         const sensor = await sports.fetchTeamTrackerSensor(c.entity, { secret });
         next = sensor.next;

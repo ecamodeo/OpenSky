@@ -132,7 +132,8 @@
       { "entity": "sensor.sabres_tracker", "calendar": "calendar.sabres", "color": "#002654" },
       { "source": "haCalendar", "entity": "calendar.baseball_fredoniabluedevils_com", "team": "FRE", "name": "Fredonia", "logo": "https://fredoniabluedevils.com/images/logos/site/site.png", "color": "#002855", "alwaysShow": true,
         "opponentLogoSchedule": "https://fredoniabluedevils.com/sports/baseball/schedule",
-        "opponentLogos": { "Batten": "", "William Peace": "", "Willlam Peace": "" } }
+        "opponentLogos": { "Batten": "", "William Peace": "", "Willlam Peace": "" } },
+      { "source": "sidearmPlayer", "url": "https://fredoniabluedevils.com/sports/baseball/roster/giovanni-amodeo/9623", "name": "Fredonia", "sport": "Baseball", "color": "#002855" }
     ]
   },
 
