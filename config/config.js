@@ -46,6 +46,7 @@ const PAGE_INFO = {
   calendar: { label: "Calendar" },
   lists: { label: "Lists" },
   rooms: { label: "Rooms", icon: "smarthome" },
+  sports: { label: "Sports", icon: "trophy" },
   smarthome: { label: "Smart Home" },
   wordgame: { label: "Word Game" },
   timer: { label: "Timer" },
@@ -213,6 +214,27 @@ const PAGES = {
       refreshSeconds: (s.rooms && Number.isFinite(s.rooms.refreshSeconds)) ? s.rooms.refreshSeconds : 10
     }
   }],
+  sports: () => {
+    const cards = Array.isArray(s.sports && s.sports.cards)
+      ? s.sports.cards.filter((c) => c && (c.team || c.entity || c.alwaysShow)).map((c) => ({
+          league: c.league || null, team: c.team || null, name: c.name || null,
+          source: c.source || null, entity: c.entity || null,
+          color: c.color || null, logo: c.logo || null, alwaysShow: !!c.alwaysShow,
+          opponentLogoFeed: c.opponentLogoFeed || null,
+          opponentLogos: (c.opponentLogos && typeof c.opponentLogos === "object") ? c.opponentLogos : null
+        }))
+      : [];
+    return [{
+      module: "MMM-OpenSky-SportsPage",
+      position: "fullscreen_above",
+      config: {
+        cards,
+        refreshMinutes: (s.sports && Number.isFinite(s.sports.refreshMinutes)) ? s.sports.refreshMinutes : 5,
+        hideAfterDays: (s.sports && Number.isFinite(s.sports.hideAfterDays)) ? s.sports.hideAfterDays : 30,
+        upcomingCount: (s.sports && Number.isFinite(s.sports.upcomingCount)) ? s.sports.upcomingCount : 6
+      }
+    }];
+  },
   wordgame: () => [{
     module: "MMM-OpenSky-WordGame",
     position: "fullscreen_above",

@@ -30,7 +30,7 @@
     "sports": { "league": "nfl", "team": "" }
   },
 
-  "pages": ["home", "calendar", "lists", "wordgame", "timer"],
+  "pages": ["home", "calendar", "lists", "sports", "wordgame", "timer"],
 
   "calendar": {
     "sources": [
