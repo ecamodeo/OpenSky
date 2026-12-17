@@ -79,13 +79,13 @@
   },
 
   "presence": {
-    "_readme": "Who-is-where strip above the calendar on the Home page. Each member gets an avatar (HA person entity's picture, falls back to their initial) with a color ring that matches the calendar color for a member of the same name (calendar.colors.calendars[name]). entity should be a person.* or device_tracker.* that resolves to a zone name; Life360's device_tracker.life360_* exposes 'moving'/'speed' attributes that we surface as 'Driving'.",
+    "_readme": "Who-is-where strip above the calendar on the Home page. Each member gets an avatar (HA person entity's picture, falls back to their initial) with a color ring that matches the calendar color for a member of the same name (calendar.colors.calendars[name]). entity should be a person.* or device_tracker.* that resolves to a zone name. Add life360Entity (device_tracker.life360_*) to surface battery level, 'at_loc_since' (exact arrival time), and 'in_zones' (clean zone slug) — without it we fall back to person.state + last_changed and have no battery.",
     "refreshSeconds": 30,
     "members": [
-      { "name": "Eric", "entity": "person.eric" },
-      { "name": "Andrea", "entity": "person.andrea" },
-      { "name": "Gio", "entity": "person.giovanni" },
-      { "name": "Mia", "entity": "person.mia" }
+      { "name": "Eric", "entity": "person.eric", "life360Entity": "device_tracker.life360_eric" },
+      { "name": "Andrea", "entity": "person.andrea", "life360Entity": "device_tracker.life360_andrea" },
+      { "name": "Gio", "entity": "person.giovanni", "life360Entity": "device_tracker.life360_giovanni" },
+      { "name": "Mia", "entity": "person.mia", "life360Entity": "device_tracker.life360_mia" }
     ]
   },
 

@@ -161,21 +161,40 @@ module.exports = NodeHelper.create({
         return r.json();
       } catch (e) { return null; }
     };
+    const prettyZone = (s) => {
+      if (!s || s === "home" || s === "not_home" || s === "unknown") return s;
+      // Zones usually arrive already titled ("Blackbird", "Gio's Apt"); titleize slugs just in case.
+      if (/^[a-z0-9_]+$/.test(s)) return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      return s;
+    };
     return Promise.all(members.map(async (m) => {
       // Primary state (person.* preferred — resolves to zone names and carries entity_picture). If a
       // Life360 device_tracker is configured too, we look at its `moving`/`speed` to light up "Driving"
       // while the primary says not_home.
       const [primary, secondary] = await Promise.all([stateOf(m.entity), stateOf(m.life360Entity)]);
-      if (!primary) return { name: m.name, entity: m.entity, state: null, label: "Unreachable", since: null, hasPhoto: false };
+      if (!primary) return { name: m.name, entity: m.entity, state: null, label: "Unreachable", since: null, battery: null, batteryLow: false, hasPhoto: false };
       const state = String(primary.state || "unknown");
       const attrs = primary.attributes || {};
       const sec = secondary && secondary.attributes || {};
       const moving = !!(sec.moving === true || sec.driving === true || Number(sec.speed) > 1 || attrs.moving === true || attrs.driving === true || Number(attrs.speed) > 1);
+      // Life360 device_tracker exposes in_zones (["zone.blackbird"]) and at_loc_since (ISO of arrival).
+      // These are more accurate than person.state + last_changed, which resets whenever any attr updates.
+      const inZones = Array.isArray(sec.in_zones) ? sec.in_zones : (Array.isArray(attrs.in_zones) ? attrs.in_zones : []);
+      const zoneFromLife360 = inZones.length ? prettyZone(String(inZones[0]).replace(/^zone\./, "")) : null;
+      const zone = zoneFromLife360 || prettyZone(state);
       let label;
       if (state === "home") label = "Home";
       else if (state === "not_home") label = moving ? "Driving" : "Away";
-      else label = moving ? "Driving" : state;   // keep the zone name as the label even while moving, unless they say they want "Driving" to win
-      return { name: m.name, entity: m.entity, state, label, since: primary.last_changed || null, hasPhoto: !!attrs.entity_picture };
+      else label = moving ? "Driving" : zone;
+      const batteryRaw = attrs.battery_level != null ? attrs.battery_level : sec.battery_level;
+      const battery = batteryRaw == null ? null : Math.round(Number(batteryRaw));
+      const since = sec.at_loc_since || attrs.at_loc_since || primary.last_changed || null;
+      return {
+        name: m.name, entity: m.entity, state, label,
+        since,
+        battery, batteryLow: battery != null && battery <= 20,
+        hasPhoto: !!attrs.entity_picture
+      };
     }));
   }
 });

@@ -45,9 +45,31 @@
 }
 .hd-presence-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .hd-presence-av.fallback { background: var(--pc, #9ca3af); color: #fff; }
-.hd-presence-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.hd-presence-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .hd-presence-name { font-size: 19px; font-weight: 800; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hd-presence-state { font-size: 15px; font-weight: 600; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hd-presence-state { font-size: 15px; font-weight: 700; color: #4b5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.hd-presence-since { font-size: 12px; font-weight: 600; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.hd-presence-batt {
+  display: inline-flex; align-items: center;
+  font-size: 12px; font-weight: 800;
+  color: #d2604e;
+  padding: 1px 6px 1px 18px;
+  border-radius: 999px;
+  background: rgba(210, 96, 78, .10);
+  position: relative;
+}
+.hd-presence-batt::before {
+  content: "";
+  position: absolute; left: 4px; top: 50%; transform: translateY(-50%);
+  width: 11px; height: 6px;
+  border: 1.2px solid #d2604e; border-radius: 1px;
+  background: linear-gradient(to right, #d2604e 35%, transparent 35%);
+}
+.hd-presence-batt::after {
+  content: "";
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  width: 1.5px; height: 3px; background: #d2604e; border-radius: 0 1px 1px 0;
+}
 /* When MMM-OpenSky-Sports is active, Home shrinks to leave 180px + 22px gap at the bottom for the Sports row */
 .hd-with-sports .hd-root { bottom: calc(22px + 180px + 22px); }
 

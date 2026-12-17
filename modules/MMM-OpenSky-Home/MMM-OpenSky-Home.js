@@ -219,6 +219,14 @@ Module.register("MMM-OpenSky-Home", {
     this.presenceTimer = setInterval(fire, Math.max(10, cfg.refreshSeconds || 30) * 1000);
   },
 
+  _fmtSince(iso) {
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return "";
+      return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    } catch (e) { return ""; }
+  },
+
   renderPresence() {
     if (!this.root || !Array.isArray(this.presence)) return;
     const strip = this.root.querySelector(".hd-presence");
@@ -244,8 +252,22 @@ Module.register("MMM-OpenSky-Home", {
       cell.appendChild(av);
       const txt = document.createElement("div"); txt.className = "hd-presence-text";
       const name = document.createElement("div"); name.className = "hd-presence-name"; name.textContent = m.name;
-      const state = document.createElement("div"); state.className = "hd-presence-state"; state.textContent = m.label || "";
+      const state = document.createElement("div"); state.className = "hd-presence-state";
+      if (m.batteryLow && m.battery != null) {
+        const batt = document.createElement("span"); batt.className = "hd-presence-batt";
+        batt.textContent = `${m.battery}%`;
+        state.appendChild(batt);
+      }
+      const label = document.createElement("span"); label.textContent = m.label || "";
+      state.appendChild(label);
       txt.appendChild(name); txt.appendChild(state);
+      // "since 9:20 AM" line — skip when they're home (the common case) or we don't have a timestamp
+      if (m.since && m.state !== "home") {
+        const sinceLine = document.createElement("div");
+        sinceLine.className = "hd-presence-since";
+        sinceLine.textContent = `since ${this._fmtSince(m.since)}`;
+        txt.appendChild(sinceLine);
+      }
       cell.appendChild(txt);
       strip.appendChild(cell);
     });
