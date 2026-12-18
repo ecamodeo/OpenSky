@@ -31,6 +31,15 @@ module.exports = NodeHelper.create({
       } catch (e) {
         this.sendSocketNotification("ROOMS_ERROR", { message: e.message });
       }
+    } else if (n === "ROOMS_ALL_OFF" && p && Array.isArray(p.entities)) {
+      try {
+        await this.allOff(p.entities);
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        const states = await this.fetchStates(p.entities);
+        this.sendSocketNotification("ROOMS_STATE", { states });
+      } catch (e) {
+        this.sendSocketNotification("ROOMS_ERROR", { message: e.message });
+      }
     } else if (n === "ROOMS_TOGGLE" && p && p.entity) {
       try {
         await this.toggle(p.entity);
@@ -118,5 +127,23 @@ module.exports = NodeHelper.create({
     });
     if (r.status === 401) throw new Error("HA refused the token");
     if (!r.ok) throw new Error(`HA light/${service} HTTP ${r.status}`);
+  },
+
+  // Bulk turn-off: one service call per domain (light.turn_off / switch.turn_off) with a list of entity ids,
+  // which HA fans out server-side — much faster than N round-trips.
+  async allOff(entities) {
+    const url = String(secret("homeassistant.url") || "").replace(/\/+$/, "");
+    const token = secret("homeassistant.token");
+    if (!url || !token) throw new Error("Home Assistant isn't set up");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    const byDomain = {};
+    entities.forEach((e) => { const d = String(e).split(".")[0]; if (!byDomain[d]) byDomain[d] = []; byDomain[d].push(e); });
+    await Promise.all(Object.entries(byDomain).map(async ([domain, ids]) => {
+      if (domain !== "light" && domain !== "switch") return;   // locks + covers don't take "off"
+      const r = await fetch(`${url}/api/services/${domain}/turn_off`, {
+        method: "POST", headers, body: JSON.stringify({ entity_id: ids }), signal: AbortSignal.timeout(10000)
+      });
+      if (!r.ok) throw new Error(`HA ${domain}/turn_off HTTP ${r.status}`);
+    }));
   }
 });
