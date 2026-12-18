@@ -49,12 +49,17 @@
 .rm-hero-all-off:not(:disabled):active { transform: translateY(1px); }
 
 /* ---------------- Room grid ---------------- */
-.rm-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-content: start; padding-bottom: 20px; }
+/* CSS multi-column layout = masonry. A tall card (like Outside with 10+ devices) no longer forces the
+   cards in its row to stretch; shorter cards stack underneath each other within the same column. */
+.rm-grid { columns: 420px 3; column-gap: 16px; padding-bottom: 20px; }
 
 .rm-card {
   background: #fff; border-radius: 22px; padding: 16px 20px 18px;
   box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 10px 30px rgba(31,41,55,.07);
   position: relative; overflow: hidden;
+  margin: 0 0 16px;
+  break-inside: avoid; -webkit-column-break-inside: avoid; page-break-inside: avoid;
+  display: inline-block; width: 100%;   /* keeps multi-column from splitting the card mid-section */
 }
 .rm-card::before {
   content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 5px; border-radius: 0 4px 4px 0;
